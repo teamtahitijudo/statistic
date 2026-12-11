@@ -215,7 +215,7 @@ const freqCell=(f,t,N,eq)=>bar(f||0,100,false,`${fp(f)} <span class="note">${t}/
 const eqTxt=v=>v==null?"":`<div class="eq">éq. ${fp(v)}</div>`;
 function renderStats(){
   const R=report(),N=R.N;
-  if(!N){$("v-stats").innerHTML=`<div class="card empty">${mode==="wait"?"Chargement des combats…":"Aucun combat pour ce filtre. Ouvre « Saisir un combat » pour commencer."}</div>`;return}
+  if(!N){$("v-stats").innerHTML=`<div class="card empty">${mode==="wait"?"Chargement des combats…":(GH_MODE==="athlete"?"Aucun combat enregistré pour l'instant. Tes statistiques apparaîtront dès que ton entraîneur aura ajouté tes combats.":"Aucun combat pour ce filtre. Ouvre « Saisir un combat » pour commencer.")}</div>`;return}
   const gv=R.gv,C=R.cmp,who=esc(F.ath||"Sélection");
   const eqLeg=C?`<span class="t">${esc(C.short)} : ${esc(C.label)}</span>`:"";
   const tRows=R.tact.map((r,i)=>{const e=C&&C.tact?C.tact[i]:null;return`<tr><td>${r.lbl}</td><td>${freqCell(r.freq,r.tot,N,e?e.freq:null)}</td><td class="n">${r.tot?pill(r.win,gv):"–"}${e?eqTxt(e.win):""}</td></tr>`}).join("");
@@ -949,7 +949,7 @@ function openCodes(){renderCodes();openPanel("codesPanel")}
 function renderCodes(){
   ensureCodes();const all=athletes().map(n=>S.athletes.find(a=>a.name===n));
   const nb=n=>S.fights.filter(f=>{const c=S.comps.find(x=>x.id===f.compId);return c&&c.athlete===n}).length;
-  $("codesList").innerHTML=`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.ref?`<code>${esc(a.ref)}</code>`:'<span class="note">—</span>'}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
+  $("codesList").innerHTML=(AD.dirty?`<p class="banner" style="background:var(--redS)"><b>Modifications non publiées.</b> Un code nouveau ou changé ne fonctionne qu'après un clic sur « Publier ».</p>`:"")+`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.ref?`<code>${esc(a.ref)}</code>`:'<span class="note">—</span>'}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
   getToken().then(t=>{$("tkState").textContent=t?"Jeton enregistré sur cet appareil (chiffré).":"Aucun jeton sur cet appareil."});
 }
 async function copyTxt(t){try{await navigator.clipboard.writeText(t);toast("Copié")}catch(e){prompt("Copie ce texte :",t)}}
