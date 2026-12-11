@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes stats combat · Équipe PYF judo</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="app.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body data-mode="athlete">
+
+<header>
+  <div class="top">
+    <h1>Mes stats combat</h1>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <select id="fAth" aria-label="Athlète"></select>
+      <select id="fCat" aria-label="Catégorie"></select>
+      <select id="fComp" aria-label="Compétition"></select>
+      <button class="hb" id="hAth">+ Athlète</button>
+      <button class="hb" id="hImp">Importer Excel</button>
+      <button class="hb" id="hHist">Imports</button>
+      <input type="file" id="impFile" accept=".xlsx,.xls,.xlsm" class="hide">
+    </div>
+  </div>
+  <div class="ghwho" id="ghWho"></div>
+  <div class="kpis" id="kpis"></div>
+  <nav><a href="#stats" id="t-stats">Statistiques</a><a href="#saisie" id="t-saisie">Saisir un combat</a><a href="#combats" id="t-combats">Combats</a></nav>
+</header>
+<main>
+  <div id="banner" class="banner hide"></div>
+  <div id="athPanel" class="card hide" style="margin-bottom:16px">
+    <div class="compH"><div><h2>Athlètes</h2><p class="sub">Crée un athlète, puis saisis ou importe ses combats.</p></div><button data-close>Fermer</button></div>
+    <div class="row" style="align-items:end"><div><label for="naName">Nom</label><input id="naName" placeholder="Prénom NOM"></div><div><label for="naWeight">Catégorie de poids</label><input id="naWeight" placeholder="-73 kg"></div>
+      <div><label for="naLat">Garde</label><select id="naLat"><option value="">—</option><option value="D">Droitier</option><option value="G">Gaucher</option><option value="A">Ambidextre</option></select></div><div><button class="primary" id="naAdd" style="width:100%">Créer l'athlète</button></div></div>
+    <p class="step">Athlètes existants</p><div id="athList2"></div>
+  </div>
+  <div id="impPanel" class="card hide" style="margin-bottom:16px">
+    <div class="compH"><div><h2>Importer un fichier Excel</h2><p class="sub">Format conseillé : le modèle « saisie rapide », une ligne par combat avec toutes les actions dans une cellule (ex. « M Y ko soto 346; P S moul 148 »). Les anciennes fiches par athlète (en-têtes saumon) et l'export complet restent acceptés.</p></div><button data-close>Annuler</button></div>
+    <div id="impBody"></div>
+    <div class="sticky"><button class="primary" id="impGo" style="flex:1">Importer</button></div>
+  </div>
+  <div id="prepCard" class="card hide" style="margin-bottom:16px"></div>
+  <div id="histPanel" class="card hide" style="margin-bottom:16px">
+    <div class="compH"><div><h2>Historique des imports</h2><p class="sub">Chaque import peut être annulé : ce qu'il a ajouté est supprimé et ce qu'il avait remplacé est remis à l'identique.</p></div><button data-close>Fermer</button></div>
+    <div id="histList"></div>
+  </div>
+  <section id="v-stats"></section>
+  <section id="v-saisie" class="hide">
+    <div class="grid">
+      <div class="card">
+        <h2>Compétition</h2>
+        <p class="sub">Choisis-la une fois, puis enchaîne les combats.</p>
+        <div class="row"><div><label for="sComp">Compétition de l'athlète</label><select id="sComp"></select></div></div>
+        <div id="newComp" class="hide ntbox" style="margin-bottom:10px">
+          <p class="step" style="margin-top:0">Inscrire un athlète à une compétition</p>
+          <div class="row"><div><label for="ncAth">Athlète</label><input id="ncAth" list="athList"></div><div><label for="ncEvt">Compétition</label><select id="ncEvt"></select></div></div>
+          <div id="ncNew" class="row"><div><label for="ncName">Nom de la compétition</label><input id="ncName" placeholder="ex. Oceania Open Tahiti 2026"></div><div><label for="ncDate">Date</label><input id="ncDate" type="date"></div><div><label for="ncLieu">Lieu</label><input id="ncLieu" placeholder="ex. Papeete"></div></div>
+          <p class="note" style="margin:-4px 0 10px">Une compétition est commune à toute l'équipe : chaque athlète y est inscrit avec sa catégorie et son classement.</p>
+          <div class="row"><div><label for="ncCat">Catégorie</label><select id="ncCat"><option>Cadets / U18</option><option>Juniors</option><option>Seniors</option><option>Vétérans</option></select></div><div><label for="ncDur">Durée des combats</label><select id="ncDur"><option value="4">4 min</option><option value="3">3 min</option></select></div><div><label for="ncPlace">Classement</label><select id="ncPlace"></select></div></div>
+          <button class="primary" id="ncSave">Inscrire l'athlète</button>
+        </div>
+        <datalist id="athList"></datalist>
+        <div class="step">Combat</div>
+        <div class="row">
+          <div><label for="dN">N° combat</label><input id="dN" inputmode="numeric"></div>
+          <div><label for="dRound">Tour</label><select id="dRound"><option value="">—</option><option>Poule</option><option>1/32</option><option>1/16</option><option>1/8</option><option>1/4</option><option>1/2</option><option>Finale</option><option>Repêchage</option><option>Place 3</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="dOpp">Adversaire</label><input id="dOpp" autocomplete="off"></div>
+          <div><label for="dCty">Pays (code)</label><input id="dCty" maxlength="3" placeholder="FRA" style="text-transform:uppercase"></div>
+        </div>
+        <label>Garde de l'adversaire</label>
+        <div class="chips" id="dLat"></div>
+        <label style="margin-top:10px">Durée du combat</label>
+        <div class="chips" id="dDur"></div>
+        <div class="step">Note</div>
+        <textarea id="dNote" placeholder="Blessure, contexte…"></textarea>
+      </div>
+      <div class="card">
+        <h2>Actions du combat</h2>
+        <p class="sub">Temps = temps restant au chrono (346 → 3:46). En golden score, temps écoulé. Barème : Ippon 10 · Waza-ari 7 · Yuko 5 · Shido 0 · le 3e shido du combat compte comme hansoku (10).</p>
+        <div class="side"><button class="m" data-s="M">Marqué</button><button class="p" data-s="P">Pris</button></div>
+        <div class="chips score" id="bType"></div>
+        <div class="step" id="techLbl">Technique</div>
+        <div class="fams" id="bFams"></div>
+        <div class="chips" id="bTech"></div>
+        <div id="newTech" class="ntbox hide"><p class="step" style="margin-top:0">Nouvelle technique</p><div class="row" style="align-items:end;margin-bottom:0"><div><label for="ntName">Nom</label><input id="ntName" placeholder="ex. Hane goshi" autocomplete="off"></div><div><label for="ntFam">Famille</label><select id="ntFam"></select></div><div style="display:flex;gap:6px"><button class="primary" id="ntAdd" style="flex:1">Ajouter</button><button id="ntCancel">Annuler</button></div></div><p class="note" style="margin:6px 0 0">Elle est enregistrée dans la base et proposée ensuite pour tous les athlètes.</p></div>
+        <div class="row" style="margin-top:12px;align-items:end">
+          <div><label for="bTime">Temps</label><input id="bTime" inputmode="numeric" placeholder="3:46"></div>
+          <div><button class="chip" id="bGs" style="width:100%">Golden score</button></div>
+        </div>
+        <button class="primary" id="bAdd" style="width:100%">Ajouter l'action</button>
+        <div class="board"><div class="m"><small>Athlète</small><b id="scM">0</b></div><span class="note">vs</span><div class="p"><small>Adversaire</small><b id="scP">0</b></div></div>
+        <div class="timeline" id="tl"></div>
+        <label>Résultat</label>
+        <div class="side" id="dRes"><button class="m" data-r="V">Victoire</button><button class="p" data-r="D">Défaite</button></div>
+        <div class="sticky"><button class="primary" id="dSave" style="flex:1">Enregistrer le combat</button><button id="dReset">Effacer</button></div>
+      </div>
+    </div>
+  </section>
+  <section id="v-combats" class="hide"></section>
+</main>
+<div id="toast" class="toast hide"></div>
+<script src="app.js"></script>
+</body>
+</html>

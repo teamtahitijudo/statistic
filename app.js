@@ -1,0 +1,1177 @@
+
+{
+/*ENGINE*/
+const FAM={san:"Sanctions",nw:"Ne-waza",ctr:"Contres",avt:"Techniques avant",arr:"Techniques arrière",bal:"Balayages",aut:"Autres"};
+const BASE_TECH=[["moul","Moulinette","san"],["refus","Refus de saisie","san"],["fa","Fausse attaque","san"],["post","Posture","san"],["jambe","Saisie de jambe","san"],["doigts","Saisie doigts","san"],["tete","Passage de tête","san"],["crois","Garde croisée","san"],["rupture","Rupture","san"],["chouchou","Chouchou","san"],["temps","Perte de temps","san"],["sortie","Sortie de tapis","san"],["ceint","Ceinture","san"],["sank","Kata sankaku","san"],["diving","Diving (hansokumake)","san"],["fauch","Fauchage jambe d'appui (hansokumake)","san"],["liane","Liane (hansokumake)","san"],["sautre","Autres / divers","san"],
+["etr","Étranglement","nw"],["clef","Clé de bras (juji)","nw"],["immo","Immobilisation","nw"],
+["seoi","Ippon (seoi nage)","avt"],["morote","Morote","avt"],["eri","Eri seoi","avt"],["tai","Tai otoshi","avt"],["eriot","Eri otoshi","avt"],["kata","Kata guruma","avt"],["uchi","Uchi mata","avt"],["ashig","Ashi guruma","avt"],["sasae","Sasae tsuri komi ashi","avt"],["ogoshi","O goshi","avt"],["ukig","Uki goshi","avt"],["harai","Harai goshi","avt"],["haraimk","Harai makikomi","avt"],["koshig","Koshi guruma","avt"],["kubi","Kubi nage","avt"],["sode","Sode","avt"],["tomoe","Tomoe nage","avt"],["yokot","Yoko tomoe nage","avt"],["sumiot","Sumi otoshi","avt"],["sumi","Sumi gaeshi","avt"],["utsuri","Utsuri goshi","avt"],["yokogk","Yoko gake","avt"],
+["ouchi","O uchi","arr"],["kouchi","Ko uchi","arr"],["ipponko","Ippon – Ko uchi","arr"],["ipponou","Ippon – O uchi","arr"],["osoto","O soto","arr"],["kosotogk","Ko soto gake","arr"],["tani","Tani otoshi","arr"],["osotomk","O soto makikomi","arr"],
+["ura","Ura nage","ctr"],["jj","Jette – jette","ctr"],["gaeshi","Gaeshi","ctr"],["taniC","Tani otoshi (contre)","ctr"],["cac","Contre en corps à corps","ctr"],["ctrdiv","Divers contres","ctr"],["sukashi","Sukashi","ctr"],["yokogc","Yoko guruma","ctr"],["tsub","Tsubame gaeshi","ctr"],["sutemi","Ko uchi dans sutemi","ctr"],["ousutemi","O uchi dans sutemi","ctr"],
+["okuri","Okuri ashi barai","bal"],["deashi","De ashi barai","bal"],["kosotog","Ko soto gari","bal"],["haraitk","Harai tsuri komi ashi","bal"],["bal","Balayage (divers)","bal"],
+["autre","Divers (technique non notée)","aut"],["bless","Blessure de l'adversaire (0 point)","aut"]];
+let TECH=BASE_TECH.slice();const TK={};
+function setTechs(custom){TECH=BASE_TECH.concat((custom||[]).filter(t=>t&&t.id&&t.l).map(t=>[t.id,t.l,FAM[t.f]?t.f:"aut",1]));for(const k in TK)delete TK[k];TECH.forEach(t=>TK[t[0]]={l:t[1],f:t[2],c:t[3]});TK.nw={l:"Ne-waza (immo · étranglement · clé)",f:"nw",g:1}}
+// En statistiques, tout le ne-waza compte comme une seule « technique » générique ; les sanctions n'en sont jamais une.
+const techKey=k=>TK[k]&&TK[k].f==="nw"?"nw":k;
+setTechs([]);
+const TYPES={I:"Ippon",W:"Waza-ari",Y:"Yuko",S:"Shido",H:"Hansoku direct"};
+const PLACES={OR:"Or",AR:"Argent",BR:"Bronze","5":"5e","7":"7e","9":"9e",R8:"1/8 de finale",NC1:"NC (1 victoire min.)",NC0:"NC (0 victoire)","":"—"};
+const LAT={D:"Droitier",G:"Gaucher",A:"Ambidextre"};
+const ZONES=[["PYF","Polynésie (PYF)",["PYF"]],["PAC","Pacifique",["VAN","FIJ","SAM","ASA","TGA","PNG","SOL","WLF","COK","KIR","NRU","PLW","FSM","MHL","TUV","GUM","NIU"]],["OCE","AUS · NZL · NCL",["AUS","NZL","NCL"]],["INT","FRA · CAN · USA · Europe · Asie",["FRA","CAN","USA","GBR","GER","ITA","ESP","POR","NED","BEL","SUI","AUT","POL","CZE","HUN","ROU","BUL","SRB","CRO","SLO","GRE","TUR","UKR","RUS","GEO","AZE","ARM","ISR","SWE","NOR","FIN","DEN","IRL","LUX","MON","JPN","KOR","CHN","HKG","TPE","MGL","KAZ","UZB","KGZ","TJK","IND","THA","VIE","PHI","INA","MAS","SGP","IRI","UAE","MDA","LTU","LAT","EST","BLR","SVK","BIH","MKD","MNE","ALB","CYP","MLT","ISL","AND","SMR","LIE","MEX"]],["AUT","Autres",[]]];
+function zoneOf(c){c=(c||"").toUpperCase();for(const z of ZONES)if(z[2].includes(c))return z[0];return "AUT"}
+const evKey=(e,D)=>e.tm==null?1e6:(e.gs?D+e.tm:D-e.tm);
+function seqOf(ev,D){return ev.map((e,i)=>Object.assign({},e,{i})).sort((a,b)=>evKey(a,D)-evKey(b,D)||a.i-b.i)}
+const blank=()=>({I:0,W:0,Y:0,S:0,H:0,B:0});
+const decided=s=>s.I>0||s.W>=2||s.S>=3||s.H>0||s.B>0;
+const isBless=e=>e.k==="bless";
+function analyse(f){
+  const D=(+f.dur||4)*60,seq=seqOf(f.ev||[],D),sc={M:blank(),P:blank()};
+  let first=null,firstSh=null;
+  for(const e of seq){
+    e.b=e.gs?4:e.tm==null?null:Math.min(3,Math.max(0,Math.floor((D-e.tm)/60)));
+    const o=sc[e.s];
+    if(isBless(e)){o.B++;e.pts=0;continue}                       // Ippon sur blessure : victoire, 0 point, pas une technique
+    if(e.t==="S"){o.S++;e.ord=o.S;e.pts=o.S>=3?10:0;
+      // shidos simultanés (même temps, chacun le sien) : personne n'a « le 1er shido »
+      if(!firstSh&&!first)firstSh=e.tm!=null&&seq.some(x=>x!==e&&x.t==="S"&&x.s!==e.s&&x.tm===e.tm&&!!x.gs===!!e.gs)?"=":e.s}
+    else{o[e.t]++;e.pts={I:10,W:7,Y:5,H:10}[e.t]||0;if(!first)first=e.s}
+  }
+  // état à l'entrée de la dernière minute
+  const st={M:blank(),P:blank()};let ended=false;
+  for(const e of seq){if(e.gs||e.tm==null||e.tm<=60)break;if(isBless(e)){ended=true;continue}st[e.s][e.t==="S"?"S":e.t]++;if(decided(st[e.s]))ended=true}
+  let lm=null;
+  if(!ended){const a=st.M,b=st.P;lm=a.W>b.W||(a.W===b.W&&a.Y>b.Y)?"lead":(b.W>a.W||(a.W===b.W&&b.Y>a.Y))?"trail":"tie"}
+  const gs=seq.some(e=>e.gs);
+  return{seq,sc,first,firstSh,lm,gs};
+}
+function suggest(f){const a=analyse(f).sc,m=a.M,p=a.P;if(decided(m)&&!decided(p))return"V";if(decided(p)&&!decided(m))return"D";if(m.W!==p.W)return m.W>p.W?"V":"D";if(m.Y!==p.Y)return m.Y>p.Y?"V":"D";return""}
+function stats(fights){
+  const N=fights.length,V=fights.filter(f=>f.res==="V").length;
+  const A=fights.map(f=>({f,a:analyse(f)}));
+  const tri=(lbl,p)=>{const s=A.filter(x=>p(x.a,x.f));const v=s.filter(x=>x.f.res==="V").length;return{lbl,tot:s.length,v,d:s.length-v}};
+  const tact=[tri("Marque en 1er (hors shido)",a=>a.first==="M"),tri("Prend en 1er (hors shido)",a=>a.first==="P"),tri("Mène à l'entrée de la dernière minute",a=>a.lm==="lead"),tri("Mené à l'entrée de la dernière minute",a=>a.lm==="trail"),tri("Égalité à l'entrée de la dernière minute",a=>a.lm==="tie"),tri("Adversaire à 2 shidos ou +",a=>a.sc.M.S>=2),tri("A pris 2 shidos ou +",a=>a.sc.P.S>=2),tri("Obtient le 1er shido à 0-0",a=>a.firstSh==="M"),tri("Prend le 1er shido à 0-0",a=>a.firstSh==="P"),tri("Golden score",a=>a.gs)];
+  const rh={M:[0,0,0,0,0],P:[0,0,0,0,0]},cnt={M:{},P:{}},fam={M:{},P:{}},tech={M:{},P:{}};
+  for(const k in FAM){fam.M[k]=0;fam.P[k]=0}
+  for(const {a} of A)for(const e of a.seq){
+    if(isBless(e))continue;
+    const b=e.b;
+    const typ=e.t==="S"?(e.ord>=3?"SH3":"SH"+e.ord):e.t;
+    if(b!=null){rh[e.s][b]+=e.pts;const c=cnt[e.s][typ]=cnt[e.s][typ]||[0,0,0,0,0];c[b]++}
+    const fk=e.t==="S"||e.t==="H"?"san":(TK[e.k]?TK[e.k].f:"aut");fam[e.s][fk]+=e.pts;
+    if(e.t!=="S"&&e.t!=="H"&&fk!=="san"){const tk=techKey(e.k);const t=tech[e.s][tk]=tech[e.s][tk]||{n:0,pts:0,I:0,W:0,Y:0};t.n++;t.pts+=e.pts;t[e.t]++}
+  }
+  const grp=(key)=>{const m={};for(const x of A){const k=key(x.f);m[k]=m[k]||{tot:0,v:0};m[k].tot++;if(x.f.res==="V")m[k].v++}return m};
+  const ptsM=A.reduce((s,x)=>s+x.a.seq.filter(e=>e.s==="M").reduce((t,e)=>t+e.pts,0),0);
+  const ptsP=A.reduce((s,x)=>s+x.a.seq.filter(e=>e.s==="P").reduce((t,e)=>t+e.pts,0),0);
+  const shM=A.reduce((s,x)=>s+x.a.sc.M.S,0),shP=A.reduce((s,x)=>s+x.a.sc.P.S,0);
+  return{N,V,D:N-V,tact,rh,cnt,fam,tech,lat:grp(f=>f.lat||"?"),zone:grp(f=>zoneOf(f.country)),ptsM,ptsP,shM,shP,div:Object.keys(tech.M).filter(k=>k!=="nw"&&k!=="autre").length};
+}
+/*END*/
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=(x,d=1)=>Number.isFinite(x)?x.toFixed(d).replace(".",","):"–";
+const pct=(a,b)=>b?Math.round(a*100/b):null;
+const fmtT=e=>e.tm==null?"–":(e.gs?"GS ":"")+Math.floor(e.tm/60)+":"+String(e.tm%60).padStart(2,"0");
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let S={comps:[],fights:[],athletes:[],events:[],techs:[],imports:[]},db=null,mode="wait",view="stats";
+let F={ath:"",cat:"",comp:""};
+try{const f=JSON.parse(localStorage.getItem("jstat-filters")||"{}");Object.assign(F,f)}catch(e){}
+let draft,B={s:"M",t:"",k:"",fam:"avt",gs:false};
+function newDraft(compId){draft={id:null,compId:compId||(draft&&draft.compId)||"",n:"",round:"",opp:"",country:"",lat:"D",res:"",ev:[],note:"",dur:null}}
+newDraft("");
+
+function toast(m){const t=$("toast");t.textContent=m;t.classList.remove("hide");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.add("hide"),2200)}
+const comps=()=>S.comps.slice().sort((a,b)=>(a.ord||0)-(b.ord||0));
+const athletes=()=>[...new Set([...(S.athletes||[]).map(a=>a.name),...S.comps.map(c=>c.athlete)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const compOf=id=>S.comps.find(c=>c.id===id);
+const evtOf=id=>(S.events||[]).find(e=>e.id===id);
+const cEvt=c=>c.evtId&&evtOf(c.evtId)?c.evtId:c.id;            // compétition (commune à l'équipe)
+const cName=c=>{const e=c.evtId&&evtOf(c.evtId);return e?e.name:c.name};
+const cDate=c=>{const e=c.evtId&&evtOf(c.evtId);return e&&e.date||c.date||""};
+const evtName=id=>{const e=evtOf(id);if(e)return e.name;const c=compOf(id);return c?c.name:""};
+const events=()=>(S.events||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||(b.ord||0)-(a.ord||0));
+const compDur=id=>+((compOf(id)||{}).dur)||4;
+const durOf=f=>+f.dur||compDur(f.compId);
+function scoped(f2){const cs=comps().filter(c=>(!f2.ath||c.athlete===f2.ath)&&(!f2.cat||c.cat===f2.cat)&&(!f2.comp||cEvt(c)===f2.comp));const ids=new Set(cs.map(c=>c.id));return{cs,fights:S.fights.filter(f=>ids.has(f.compId)).map(f=>Object.assign({},f,{dur:durOf(f)})).sort((a,b)=>(a.ord||0)-(b.ord||0))}}
+const DURS={3:"3 min",4:"4 min"};
+
+function renderFilters(){
+  const ath=athletes();if(!S.comps.length&&mode==="wait")return;if(F.ath&&!ath.includes(F.ath))F.ath="";
+  if(!F.ath&&ath.length===1)F.ath=ath[0];
+  $("fAth").innerHTML=(ath.length>1||!ath.length?`<option value="">${ath.length?"Toute l'équipe":"Aucun athlète"}</option>`:"")+ath.map(a=>`<option ${a===F.ath?"selected":""}>${esc(a)}</option>`).join("");
+  const cats=[...new Set(S.comps.filter(c=>!F.ath||c.athlete===F.ath).map(c=>c.cat))];
+  if(F.cat&&!cats.includes(F.cat))F.cat="";
+  $("fCat").innerHTML=`<option value="">Toutes catégories</option>`+cats.map(c=>`<option ${c===F.cat?"selected":""}>${esc(c)}</option>`).join("");
+  const cs=comps().filter(c=>(!F.ath||c.athlete===F.ath)&&(!F.cat||c.cat===F.cat));
+  const ev=[];const seen=new Set();for(const c of cs){const k=cEvt(c);if(!seen.has(k)){seen.add(k);ev.push([k,cName(c)])}}
+  if(F.comp&&!seen.has(F.comp))F.comp="";
+  $("fComp").innerHTML=`<option value="">Toutes compétitions</option>`+ev.map(([k,n])=>`<option value="${esc(k)}" ${k===F.comp?"selected":""}>${esc(n)}</option>`).join("");
+  $("athList").innerHTML=ath.map(a=>`<option value="${esc(a)}">`).join("");
+}
+function renderKpis(){
+  const {cs,fights}=scoped(F),st=stats(fights);
+  const med=cs.filter(c=>["OR","AR","BR"].includes(c.place)).length;
+  const k=[[st.N,"combats"],[st.N?pct(st.V,st.N)+" %":"–","de victoires"],[fmt(st.N?st.ptsM/st.N:NaN),"pts marqués / combat"],[fmt(st.N?st.ptsP/st.N:NaN),"pts pris / combat"],[st.div,"techniques debout différentes"],[med+" / "+cs.length,"médailles / compét."]];
+  $("kpis").innerHTML=k.map(x=>`<div class="kpi"><b>${esc(x[0])}</b><span>${x[1]}</span></div>`).join("");
+}
+const bar=(v,max,red,lbl,t)=>`<div class="pbar ${red?"r":""}"><span class="trk"><i style="width:${max?Math.max(2,Math.min(100,v/max*100)):0}%"></i>${t!=null&&max?`<s style="left:${Math.min(100,t/max*100)}%" title="Moyenne équipe"></s>`:""}</span><em>${lbl}</em></div>`;
+const PC=(a,b)=>b?a/b*100:null;
+const fp=x=>x==null?"–":Math.round(x)+" %";
+// ---------- comparaison équipe ----------
+let REF=null;
+let cmpMode="auto";try{cmpMode=localStorage.getItem("jstat-cmp")||"auto"}catch(e){}
+function indicators(fights){
+  const st=stats(fights),N=st.N,d=x=>N?x/N:null,n4=fights.filter(f=>+f.dur!==3).length;
+  const fam={};for(const k in FAM)fam[k]={m:d(st.fam.M[k]),p:d(st.fam.P[k])};
+  const tm=side=>{const o={};for(const [k,t] of Object.entries(st.tech[side]))o[k]=d(t.pts);return o};
+  const g=m=>{const o={};for(const [k,x] of Object.entries(m))o[k]=PC(x.v,x.tot);return o};
+  return{N,win:PC(st.V,N),ptsM:d(st.ptsM),ptsP:d(st.ptsP),shM:d(st.shM),shP:d(st.shP),div:st.div,fam,tech:tm("M"),techP:tm("P"),
+    tact:st.tact.map(r=>({freq:N?PC(r.tot,N):null,win:PC(r.v,r.tot)})),
+    rhythm:[0,1,2,3,4].map(i=>{const den=i===3?n4:N;return{m:den?st.rh.M[i]/den:null,p:den?st.rh.P[i]/den:null}}),lat:g(st.lat),zone:g(st.zone)};
+}
+function meanOf(list){
+  const first=list.find(x=>x!=null);if(first==null)return null;
+  if(typeof first==="number"){const v=list.filter(x=>typeof x==="number"&&Number.isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+  if(Array.isArray(first))return first.map((_,i)=>meanOf(list.map(x=>x&&x[i])));
+  if(typeof first==="object"){const ks=new Set();list.forEach(x=>x&&Object.keys(x).forEach(k=>ks.add(k)));const o={};ks.forEach(k=>o[k]=meanOf(list.map(x=>x&&x[k])));return o}
+  return null;
+}
+function teamIndicators(){
+  if(typeof TEAM_PRE!=="undefined"&&TEAM_PRE){const m=TEAM_PRE[F.cat||""];return m?Object.assign({},m):null}
+  const aths=athletes();if(aths.length<2)return null;
+  const list=aths.map(a=>indicators(scoped({ath:a,cat:F.cat,comp:""}).fights)).filter(x=>x.N);
+  if(list.length<2)return null;
+  for(const side of ["tech","techP"]){const ks=new Set();list.forEach(x=>Object.keys(x[side]).forEach(k=>ks.add(k)));list.forEach(x=>ks.forEach(k=>{if(x[side][k]==null)x[side][k]=0}))}
+  const m=meanOf(list);m.label=`Moyenne équipe (${list.length} athlètes)`;m.short="Équipe";return m;
+}
+const REF_KEYS=[["combats","Combats par athlète"],["win","% victoires"],["ptsM","Pts marqués / combat"],["ptsP","Pts pris / combat"],["avt","Techniques avant (pts / c.)"],["arr","Techniques arrière (pts / c.)"],["bal","Balayages (pts / c.)"],["ctr","Contres (pts / c.)"],["nwM","Attaque au sol (pts / c.)"],["nwP","Défense au sol (pts pris / c.)"],["shM","Shidos obtenus / combat"],["shP","Shidos pris / combat"],["div","Diversité technique (debout)"]];
+function refIndicators(){
+  if(!REF||!REF.vals)return null;const v=REF.vals,n=k=>typeof v[k]==="number"?v[k]:null;
+  return{label:REF.label||"Référence équipe",short:"Réf.",N:n("combats"),win:n("win"),ptsM:n("ptsM"),ptsP:n("ptsP"),shM:n("shM"),shP:n("shP"),div:n("div"),
+    fam:{avt:{m:n("avt")},arr:{m:n("arr")},bal:{m:n("bal")},ctr:{m:n("ctr")},nw:{m:n("nwM"),p:n("nwP")}},tech:REF.tech||{},techP:{}};
+}
+function cmpChoices(){const o=[];const t=teamIndicators();if(t)o.push(["team",t]);const r=refIndicators();if(r)o.push(["ref",r]);return o}
+function cmpSource(){if(cmpMode==="none")return null;const c=cmpChoices();const hit=c.find(x=>x[0]===cmpMode)||c[0];return hit?hit[1]:null}
+const CMP_KEYS=[["Combats",x=>x.N,0,"n"],["% victoires",x=>x.win,1,"%"],["Pts marqués / combat",x=>x.ptsM,1],["Pts pris / combat",x=>x.ptsP,-1],["Techniques avant (pts / c.)",x=>x.fam?.avt?.m,1],["Techniques arrière (pts / c.)",x=>x.fam?.arr?.m,1],["Balayages (pts / c.)",x=>x.fam?.bal?.m,1],["Contres (pts / c.)",x=>x.fam?.ctr?.m,1],["Attaque au sol (pts / c.)",x=>x.fam?.nw?.m,1],["Défense au sol (pts pris / c.)",x=>x.fam?.nw?.p,-1],["Shidos obtenus / combat",x=>x.shM,1],["Shidos pris / combat",x=>x.shP,-1],["Diversité technique (debout)",x=>x.div,1,"n"]];
+const fv=(v,kind)=>v==null||!Number.isFinite(v)?"–":kind==="%"?fp(v):kind==="n"?fmt(v,Number.isInteger(v)?0:1):fmt(v,2);
+function cmpRows(me,eq){return CMP_KEYS.map(([lbl,f,dir,kind])=>{const a=me?f(me):null,b=eq?f(eq):null;let d=null,tone="";
+  if(a!=null&&b!=null){d=a-b;const tol=kind==="%"?5:Math.abs(b)*0.1+0.01;if(dir)tone=d*dir>tol?"g":d*dir<-tol?"b":""}
+  return{lbl,me:a,eq:b,d,tone,kind,txtMe:fv(a,kind),txtEq:fv(b,kind),txtD:d==null?"":(d>0?"+":d<0?"−":"")+(kind==="%"?Math.round(Math.abs(d))+" pts":fv(Math.abs(d),kind))}})}
+const RADAR_FAM=[["avt","Avant"],["arr","Arrière"],["bal","Balayages"],["ctr","Contres"],["nw","Ne-waza"]];
+function report(){
+  const {cs,fights}=scoped(F),st=stats(fights),N=st.N,gv=PC(st.V,N);
+  const n4=fights.filter(f=>+f.dur!==3).length||1;
+  const tact=st.tact.map(r=>({lbl:r.lbl,tot:r.tot,freq:PC(r.tot,N),v:r.v,win:PC(r.v,r.tot)}));
+  const ML=["Min 1","Min 2","Min 3","Min 4","Golden score"];
+  const rhythm=ML.map((l,i)=>({lbl:l,m:st.rh.M[i]/(i===3?n4:N||1),p:st.rh.P[i]/(i===3?n4:N||1),ms:PC(st.rh.M[i],st.ptsM),ps:PC(st.rh.P[i],st.ptsP)}));
+  const fam=Object.keys(FAM).map(k=>({k,lbl:FAM[k],m:N?st.fam.M[k]/N:0,p:N?st.fam.P[k]/N:0}));
+  const tech=side=>{const arr=Object.entries(st.tech[side]),tot=arr.reduce((s,[,t])=>s+t.n,0);return arr.map(([k,t])=>({k,lbl:TK[k]?TK[k].l:k,I:t.I,W:t.W,Y:t.Y,n:t.n,share:PC(t.n,tot),pts:t.pts,ppc:N?t.pts/N:0})).sort((a,b)=>b.pts-a.pts||b.n-a.n)};
+  const zl={};ZONES.forEach(z=>zl[z[0]]=z[1]);
+  const prof=(m,labels)=>Object.entries(m).sort((a,b)=>b[1].tot-a[1].tot).map(([k,x])=>({k,lbl:labels[k]||k,tot:x.tot,freq:PC(x.tot,N),v:x.v,win:PC(x.v,x.tot)}));
+  const compRows=cs.map(c=>{const fs=fights.filter(f=>f.compId===c.id),v=fs.filter(f=>f.res==="V").length;const e=evtOf(c.evtId)||{};return{name:cName(c),date:cDate(c),lieu:e.lieu||"",cat:c.cat,ath:c.athlete,dur:compDur(c.id),place:PLACES[c.place]||"—",n:fs.length,v,win:PC(v,fs.length)}});
+  const med=cs.filter(c=>["OR","AR","BR"].includes(c.place)).length;
+  const kpis=[["Combats",String(N)],["Victoires",fp(gv)],["Pts marqués / combat",fmt(N?st.ptsM/N:NaN)],["Pts pris / combat",fmt(N?st.ptsP/N:NaN)],["Techniques debout différentes",String(st.div)],["Médailles",med+" / "+cs.length]];
+  const me=indicators(fights),cmp=cmpSource(),cmpT=cmpRows(me,cmp);
+  // à retenir
+  const ins=[];
+  if(N){
+    const t=k=>tact[k];
+    if(t(0).tot)ins.push({big:fp(t(0).win),txt:`de victoires quand il marque en premier. Ça arrive dans ${fp(t(0).freq)} des combats (${t(0).tot}/${N}).`,tone:t(0).win>=gv?"g":"b"});
+    if(t(1).tot)ins.push({big:fp(t(1).win),txt:`de victoires quand l'adversaire marque en premier. Ça arrive dans ${fp(t(1).freq)} des combats (${t(1).tot}/${N}).`,tone:t(1).win>=gv?"g":"b"});
+    if(t(6).tot)ins.push({big:fp(t(6).freq),txt:`des combats avec 2 shidos pris ou plus, pour ${fp(t(6).win)} de victoires.`,tone:t(6).win>=gv?"g":"b"});
+    const tm=tech("M")[0];if(tm)ins.push({big:fp(tm.share),txt:`des scores marqués viennent de ${tm.lbl} (${tm.n} sur ${tech("M").reduce((s,x)=>s+x.n,0)}).`,tone:"g"});
+    const fbest=fam.filter(x=>x.k!=="san").sort((a,b)=>b.m-a.m)[0];if(fbest&&fbest.m)ins.push({big:fmt(fbest.m),txt:`pts par combat marqués en ${fbest.lbl.toLowerCase()} : sa première arme.`,tone:"g"});
+    const fworst=fam.filter(x=>x.k!=="san").sort((a,b)=>b.p-a.p)[0];if(fworst&&fworst.p)ins.push({big:fmt(fworst.p),txt:`pts par combat encaissés en ${fworst.lbl.toLowerCase()} : la principale faille.`,tone:"b"});
+    if(t(9).tot)ins.push({big:fp(t(9).win),txt:`de victoires au golden score (${t(9).tot} combats, ${fp(t(9).freq)} des combats).`,tone:t(9).win>=gv?"g":"b"});
+  }
+  const scope=[F.ath||"Toute l'équipe",F.cat||"Toutes catégories",F.comp?evtName(F.comp):"Toutes compétitions"].join(" · ");
+  return{cs,fights,st,N,gv,tact,rhythm,fam,techM:tech("M"),techP:tech("P"),lat:prof(st.lat,LAT),zone:prof(st.zone,zl),comps:compRows,kpis,me,cmp,cmpT,ins,scope};
+}
+let radarMode="fam";
+function radarData(R){
+  if(radarMode==="fam")return{axes:RADAR_FAM.map(([k,l])=>{const f=R.fam.find(x=>x.k===k);return{lbl:l,m:f.m,p:f.p}}),unit:"pts / combat"};
+  const all={};for(const s of ["M","P"])for(const t of (s==="M"?R.techM:R.techP)){all[t.k]=all[t.k]||{lbl:t.lbl,m:0,p:0};all[t.k][s==="M"?"m":"p"]=t.n}
+  return{axes:Object.values(all).sort((a,b)=>(b.m+b.p)-(a.m+a.p)).slice(0,8),unit:"nombre de scores"};
+}
+function radarSVG(axes,team){
+  if(axes.length<3)return'<p class="note">Il faut au moins 3 techniques pour tracer le radar.</p>';
+  const cx=200,cy=170,Rr=112,n=axes.length,max=Math.max(...axes.map(a=>Math.max(a.m,a.p)),...(team||[]).filter(v=>v!=null),0.01);
+  const pt=(i,v)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*Rr*v,cy+Math.sin(a)*Rr*v]};
+  const poly=key=>axes.map((a,i)=>pt(i,a[key]/max).map(x=>x.toFixed(1)).join(",")).join(" ");
+  let g="";for(const r of [.25,.5,.75,1])g+=`<polygon points="${axes.map((a,i)=>pt(i,r).join(",")).join(" ")}" fill="none" stroke="var(--line)"/>`;
+  axes.forEach((a,i)=>{const [x,y]=pt(i,1);g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/>`;
+    const [lx,ly]=pt(i,1.17),anc=Math.abs(lx-cx)<8?"middle":lx>cx?"start":"end";
+    g+=`<text x="${lx.toFixed(1)}" y="${(ly+4).toFixed(1)}" text-anchor="${anc}" font-size="14" fill="var(--ink)">${esc(a.lbl.length>16?a.lbl.slice(0,15)+"…":a.lbl)}</text>`});
+  return`<svg viewBox="-75 0 550 340" class="radar" role="img" aria-label="Radar des techniques">${g}
+  <polygon points="${poly("p")}" fill="var(--red)" fill-opacity=".18" stroke="var(--red)" stroke-width="2"/>
+  ${team&&team.every(v=>v!=null)?`<polygon points="${team.map((v,i)=>pt(i,v/max).map(x=>x.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="5 4"/>`:""}
+  <polygon points="${poly("m")}" fill="var(--blue)" fill-opacity=".22" stroke="var(--blue)" stroke-width="2.5"/>
+  ${axes.map((a,i)=>{const [x,y]=pt(i,a.m/max);return`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="var(--blue)"/>`}).join("")}
+  <text x="${cx+4}" y="${cy-Rr-4}" font-size="10" fill="var(--mut)">${fmt(max,max<10?1:0)}</text></svg>`;
+}
+const pill=(w,gv)=>w==null?'<span class="pill">–</span>':`<span class="pill ${w>=gv+10?"g":w<=gv-10?"b":""}">${fp(w)}</span>`;
+const freqCell=(f,t,N,eq)=>bar(f||0,100,false,`${fp(f)} <span class="note">${t}/${N}</span>`,eq).replace('class="pbar ','class="pbar f ');
+const eqTxt=v=>v==null?"":`<div class="eq">éq. ${fp(v)}</div>`;
+function renderStats(){
+  const R=report(),N=R.N;
+  if(!N){$("v-stats").innerHTML=`<div class="card empty">${mode==="wait"?"Chargement des combats…":"Aucun combat pour ce filtre. Ouvre « Saisir un combat » pour commencer."}</div>`;return}
+  const gv=R.gv,C=R.cmp,who=esc(F.ath||"Sélection");
+  const eqLeg=C?`<span class="t">${esc(C.short)} : ${esc(C.label)}</span>`:"";
+  const tRows=R.tact.map((r,i)=>{const e=C&&C.tact?C.tact[i]:null;return`<tr><td>${r.lbl}</td><td>${freqCell(r.freq,r.tot,N,e?e.freq:null)}</td><td class="n">${r.tot?pill(r.win,gv):"–"}${e?eqTxt(e.win):""}</td></tr>`}).join("");
+  const rmax=Math.max(...R.rhythm.map(x=>Math.max(x.m,x.p)),...(C&&C.rhythm?C.rhythm.map(x=>Math.max(x.m||0,x.p||0)):[]),0.1);
+  const cols=R.rhythm.map((x,i)=>{const e=C&&C.rhythm?C.rhythm[i]:null;return`<div class="col">${e&&e.m!=null?`<s style="bottom:${e.m/rmax*80}%"></s>`:""}<div style="height:${x.m/rmax*80}%"><b>${fmt(x.m)}</b></div><div class="r" style="height:${x.p/rmax*80}%"><b>${fmt(x.p)}</b></div></div>`}).join("");
+  const shares=R.rhythm.map(x=>`<span><b style="color:var(--blue)">${fp(x.ms)}</b> · <b style="color:var(--red)">${fp(x.ps)}</b></span>`).join("");
+  const eqRh=C&&C.rhythm?`<p class="step">${esc(C.short)} (pts / combat, marqués · pris)</p><div class="xl">${C.rhythm.map(x=>`<span>${fmt(x.m)} · ${fmt(x.p)}</span>`).join("")}</div>`:"";
+  const typs=[["I","Ippon"],["W","Waza-ari"],["Y","Yuko"],["SH1","Shido 1"],["SH2","Shido 2"],["SH3","Shido 3 / H"]];
+  const cRows=side=>typs.map(t=>{const c=R.st.cnt[side][t[0]]||[0,0,0,0,0];return c.some(Boolean)?`<tr><td>${t[1]}</td>${c.map(x=>`<td class="n">${x||""}</td>`).join("")}<td class="n"><b>${c.reduce((a,b)=>a+b,0)}</b></td></tr>`:""}).join("");
+  const eqF=(k,s)=>C&&C.fam&&C.fam[k]?C.fam[k][s]:null;
+  const fmax=Math.max(...R.fam.map(x=>Math.max(x.m,x.p,eqF(x.k,"m")||0,eqF(x.k,"p")||0)),0.1);
+  const famRows=R.fam.map(x=>`<div class="famrow"><span>${x.lbl}</span><div class="bars">${bar(x.m,fmax,false,fmt(x.m,2)+(eqF(x.k,"m")!=null?` <span class="note">/ ${fmt(eqF(x.k,"m"),2)}</span>`:""),eqF(x.k,"m"))}${bar(x.p,fmax,true,fmt(x.p,2)+(eqF(x.k,"p")!=null?` <span class="note">/ ${fmt(eqF(x.k,"p"),2)}</span>`:""),eqF(x.k,"p"))}</div></div>`).join("");
+  const techList=(arr,side)=>{const tq=C?(side==="M"?C.tech:C.techP)||{}:{};const hasEq=Object.keys(tq).length>0;
+    const mx=Math.max(...arr.map(t=>Math.max(t.ppc,tq[t.k]||0)),0.01);
+    return arr.length?`<table><thead><tr><th>Technique</th><th class="n">I/W/Y</th><th class="n">% scores</th><th>Pts / combat</th>${hasEq?`<th class="n">${esc(C.short)}</th>`:""}</tr></thead><tbody>${arr.map(t=>`<tr><td>${esc(t.lbl)}</td><td class="n">${t.I||0}/${t.W||0}/${t.Y||0}</td><td class="n"><b>${fp(t.share)}</b></td><td>${bar(t.ppc,mx,side==="P",fmt(t.ppc,2),tq[t.k])}</td>${hasEq?`<td class="n">${tq[t.k]!=null?fmt(tq[t.k],2):"–"}</td>`:""}</tr>`).join("")}</tbody></table>`:'<p class="note">Rien pour l\'instant.</p>'};
+  const prof=(rows,src)=>rows.map(x=>`<tr><td>${esc(x.lbl)}</td><td>${freqCell(x.freq,x.tot,N)}</td><td class="n">${pill(x.win,gv)}${C&&C[src]&&C[src][x.k]!=null?eqTxt(C[src][x.k]):""}</td></tr>`).join("");
+  const compRows=R.comps.map(c=>`<tr><td>${esc(c.name)}<br><span class="note">${esc(c.cat)} · ${c.dur} min${F.ath?"":" · "+esc(c.ath)}</span></td><td>${esc(c.place)}</td><td class="n">${c.v}/${c.n}</td><td class="n">${c.n?pill(c.win,gv):"–"}</td></tr>`).join("");
+  const cmpTable=C?`<table><thead><tr><th>Indicateur</th><th class="n">${who}</th><th class="n">${esc(C.short)}</th><th class="n">Écart</th></tr></thead><tbody>${R.cmpT.map(r=>`<tr><td>${r.lbl}</td><td class="n"><b>${r.txtMe}</b></td><td class="n">${r.txtEq}</td><td class="n"><span class="dlt ${r.tone}">${r.txtD}</span></td></tr>`).join("")}</tbody></table>`
+    :`<table><tbody>${R.cmpT.map(r=>`<tr><td>${r.lbl}</td><td class="n"><b>${r.txtMe}</b></td></tr>`).join("")}</tbody></table>`;
+  const rd=radarData(R),teamAx=radarMode==="fam"&&C&&C.fam?RADAR_FAM.map(([k])=>eqF(k,"m")):null;
+  const choices=cmpChoices();
+  const sel=`<select id="cmpSel" aria-label="Comparer à" style="width:auto"><option value="auto" ${cmpMode==="auto"?"selected":""}>Comparer : automatique</option>${choices.map(([k,v])=>`<option value="${k}" ${cmpMode===k?"selected":""}>Comparer : ${esc(v.label)}</option>`).join("")}<option value="none" ${cmpMode==="none"?"selected":""}>Sans comparaison</option></select>`;
+  $("v-stats").innerHTML=`<div class="exp"><span class="note">${esc(R.scope)}</span><span style="display:flex;gap:8px;flex-wrap:wrap">${sel}<button id="xXlsx">Exporter Excel</button><button id="xPdf">Exporter PDF</button></span></div>
+  <div class="grid">
+  <div class="card wide"><h2>À retenir</h2><p class="sub">Lecture rapide. Le taux de victoire global sert de référence : <b>${fp(gv)}</b>${C&&C.win!=null?` (${esc(C.short)} : ${fp(C.win)})`:""}.</p>
+   <div class="ins">${R.ins.map(i=>`<div class="in ${i.tone}"><b>${esc(i.big)}</b><span>${esc(i.txt)}</span></div>`).join("")}</div></div>
+  <div class="card"><h2>Comparaison avec le collectif</h2><p class="sub">${C?`${who} face à ${esc(C.label)}. Écart bleu : mieux que le collectif, rouge : moins bien.`:"Aucune référence d'équipe : ajoute d'autres athlètes ou renseigne la référence en bas de page."}</p>${cmpTable}</div>
+  <div class="card"><h2>Radar technique</h2><p class="sub">${radarMode==="fam"?"Points par combat, par famille.":"Les 8 techniques les plus présentes, en nombre de scores."}</p>
+   <div class="chips" id="rdMode" style="margin-bottom:6px"><button class="chip ${radarMode==="fam"?"on":""}" data-rm="fam">Familles</button><button class="chip ${radarMode==="tech"?"on":""}" data-rm="tech">Techniques</button></div>
+   <div class="legend"><span>Marqués</span><span class="r">Pris</span>${teamAx&&teamAx.every(v=>v!=null)?`<span class="t">${esc(C.short)} (marqués)</span>`:""}</div>${radarSVG(rd.axes,teamAx)}</div>
+  <div class="card"><h2>Analyse tactique</h2><p class="sub">Fréquence : part des combats où la situation se produit. Pastille : % de victoires (bleue si 10 points au-dessus de la moyenne, rouge si 10 points en dessous).${C&&C.tact?" Trait noir et « éq. » : collectif.":""}</p>
+   <table><thead><tr><th>Situation</th><th>Fréquence</th><th class="n">% V</th></tr></thead><tbody>${tRows}</tbody></table></div>
+  <div class="card"><h2>Rythme du combat</h2><p class="sub">Points par combat selon la minute écoulée. La minute 4 ne compte que les combats de 4 min.</p>
+   <div class="legend"><span>Marqués</span><span class="r">Pris</span>${C&&C.rhythm?eqLeg:""}</div>
+   <div class="rhythm">${cols}</div><div class="xl"><span>Min 1</span><span>Min 2</span><span>Min 3</span><span>Min 4</span><span>GS</span></div>
+   <p class="step">Part des points de la minute</p><div class="xl">${shares}</div>${eqRh}
+   <details style="margin-top:12px"><summary class="note">Détail par type de score</summary>
+   <p class="step">Marqués</p><table><thead><tr><th></th><th class="n">M1</th><th class="n">M2</th><th class="n">M3</th><th class="n">M4</th><th class="n">GS</th><th class="n">Tot</th></tr></thead><tbody>${cRows("M")}</tbody></table>
+   <p class="step">Pris</p><table><thead><tr><th></th><th class="n">M1</th><th class="n">M2</th><th class="n">M3</th><th class="n">M4</th><th class="n">GS</th><th class="n">Tot</th></tr></thead><tbody>${cRows("P")}</tbody></table></details></div>
+  <div class="card"><h2>Système d'attaque</h2><p class="sub">Points par combat, par famille technique (Ippon 10, Waza-ari 7, Yuko 5, 3e shido = hansoku 10).${C?" Après la barre oblique et trait noir : collectif.":""}</p><div class="legend"><span>Marqués</span><span class="r">Pris</span>${eqLeg}</div>${famRows}</div>
+  <div class="card"><h2>Techniques qui marquent</h2><p class="sub">% scores : part de chaque technique dans les scores marqués. Le ne-waza (immobilisation, étranglement, clé) forme une seule ligne ; les shidos et hansokus ne sont pas des techniques.</p>${techList(R.techM,"M")}</div>
+  <div class="card"><h2>Techniques subies</h2><p class="sub">% scores : part dans les scores encaissés (ne-waza regroupé, sanctions exclues).</p>${techList(R.techP,"P")}</div>
+  <div class="card"><h2>Profil des adversaires</h2><p class="sub">Fréquence de chaque profil et % de victoires contre lui.</p>
+   <table><thead><tr><th>Garde</th><th>Fréquence</th><th class="n">% V</th></tr></thead><tbody>${prof(R.lat,"lat")}</tbody></table>
+   <table style="margin-top:12px"><thead><tr><th>Origine</th><th>Fréquence</th><th class="n">% V</th></tr></thead><tbody>${prof(R.zone,"zone")}</tbody></table></div>
+  <div class="card"><h2>Compétitions</h2><p class="sub">${R.cs.length} compétition${R.cs.length>1?"s":""}.</p>
+   <table><thead><tr><th>Compétition</th><th>Class.</th><th class="n">V/C</th><th class="n">% V</th></tr></thead><tbody>${compRows}</tbody></table></div>
+  <details class="card wide" id="refCard"><summary><h2 style="display:inline">Référence équipe</h2> <span class="note">valeurs collectives saisies à la main (ex. synthèse équipe PYF)</span></summary>
+   <div class="row" style="margin-top:12px"><div><label for="rfLabel">Nom de la référence</label><input id="rfLabel" value="${esc(REF&&REF.label||"")}" placeholder="Moyenne équipe PYF"></div></div>
+   <div class="row">${REF_KEYS.map(([k,l])=>`<div><label for="rf-${k}">${l}</label><input id="rf-${k}" data-rk="${k}" inputmode="decimal" value="${REF&&REF.vals&&REF.vals[k]!=null?String(REF.vals[k]).replace(".",","):""}"></div>`).join("")}</div>
+   <p class="step">Techniques marquées (pts / combat)</p>
+   <div class="row">${Object.entries(REF&&REF.tech||{}).map(([k,v])=>`<div><label>${esc(TK[k]?TK[k].l:k)}</label><input data-rt="${esc(k)}" inputmode="decimal" value="${String(v).replace(".",",")}"></div>`).join("")}
+    <div><label for="rfNewK">Ajouter une technique</label><select id="rfNewK"><option value="">—</option>${[["nw",TK.nw.l,"nw"]].concat(TECH.filter(t=>t[2]!=="san"&&t[2]!=="nw")).filter(t=>!(REF&&REF.tech&&(t[0] in REF.tech))).map(t=>`<option value="${t[0]}">${t[1]}</option>`).join("")}</select></div><div><label for="rfNewV">Valeur</label><input id="rfNewV" inputmode="decimal"></div></div>
+   <button class="primary" id="rfSave">Enregistrer la référence</button> <span class="note">Laisse vide ce que tu ne connais pas.</span></details>
+  </div>`;
+}
+// ---------- exports ----------
+const libs={};
+function loadLib(src){return libs[src]=libs[src]||new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{delete libs[src];ko(new Error("lib"))};document.head.appendChild(s)})}
+const LIB_XLSX="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+const LIB_PDF="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+const LIB_AT="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js";
+const fname=ext=>("stats-"+(F.ath||"equipe")+"-"+new Date().toISOString().slice(0,10)).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w.-]+/g,"-")+"."+ext;
+async function saveFile(name,data){
+  let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null}catch(e){}
+  if(!dl){try{const u=URL.createObjectURL(new Blob([data]));const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Fichier prêt : "+name)}catch(e){toast("Téléchargement indisponible ici")}return}
+  try{await dl.save({filename:name,data});toast("Fichier prêt : "+name)}catch(e){const c=e&&e.code;toast(c==="declined"?"Téléchargement annulé":c==="host_unavailable"?"Ouvre la page dans un navigateur pour télécharger":"Téléchargement impossible ("+(c||"erreur")+")")}
+}
+const r1=x=>x==null||!Number.isFinite(x)?"":Math.round(x*10)/10;
+const r2=x=>x==null||!Number.isFinite(x)?"":Math.round(x*100)/100;
+async function exportXlsx(btn){
+  btn.disabled=true;btn.textContent="Préparation…";
+  try{await loadLib(LIB_XLSX)}catch(e){toast("Impossible de charger le module Excel");btn.disabled=false;btn.textContent="Exporter Excel";return}
+  const R=report(),X=window.XLSX,wb=X.utils.book_new();
+  const add=(name,rows,w)=>{const ws=X.utils.aoa_to_sheet(rows);ws["!cols"]=(w||[]).map(x=>({wch:x}));X.utils.book_append_sheet(wb,ws,name)};
+  add("Synthèse",[["Statistiques de combat"],[R.scope],[],["Indicateur","Valeur"],...R.kpis,[],["À retenir"],...R.ins.map(i=>[i.big+" "+i.txt]),[],["Comparaison avec le collectif",F.ath||"Sélection",...(R.cmp?[R.cmp.label,"Écart"]:[])],...R.cmpT.map(r=>[r.lbl,r.txtMe,...(R.cmp?[r.txtEq,r.txtD]:[])])],[42,18,30,12]);
+  const CT=R.cmp&&R.cmp.tact,CS=R.cmp?R.cmp.short:"";
+  add("Analyse tactique",[["Situation","Combats","Fréquence (% des combats)","Victoires","% victoires",...(CT?[CS+" fréquence (%)",CS+" % victoires"]:[])],...R.tact.map((r,i)=>[r.lbl,r.tot,r1(r.freq),r.v,r1(r.win),...(CT?[r1(CT[i].freq),r1(CT[i].win)]:[])])],[44,10,24,10,12,18,18]);
+  add("Rythme",[["Période","Pts marqués / combat","Pts pris / combat","% des pts marqués","% des pts pris"],...R.rhythm.map(x=>[x.lbl,r2(x.m),r2(x.p),r1(x.ms),r1(x.ps)])],[14,20,18,18,16]);
+  const CF=k=>R.cmp&&R.cmp.fam&&R.cmp.fam[k]||{};
+  add("Familles",[["Famille","Pts marqués / combat","Pts pris / combat",...(R.cmp?[CS+" marqués",CS+" pris"]:[])],...R.fam.map(x=>[x.lbl,r2(x.m),r2(x.p),...(R.cmp?[r2(CF(x.k).m),r2(CF(x.k).p)]:[])])],[22,20,18,16,16]);
+  const tr=(arr,tq)=>arr.map(t=>[t.lbl,t.I||0,t.W||0,t.Y||0,t.n,r1(t.share),t.pts,r2(t.ppc),...(R.cmp?[r2((tq||{})[t.k])]:[])]);
+  const th=["Technique","Ippon","Waza","Yuko","Scores","% des scores","Points","Pts / combat",...(R.cmp?[CS+" pts / combat"]:[])];
+  add("Techniques",[["Techniques qui marquent"],th,...tr(R.techM,R.cmp&&R.cmp.tech),[],["Techniques subies"],th,...tr(R.techP,R.cmp&&R.cmp.techP)],[30,8,8,8,8,12,8,12,18]);
+  add("Adversaires",[["Garde","Combats","Fréquence (%)","Victoires","% victoires"],...R.lat.map(x=>[x.lbl,x.tot,r1(x.freq),x.v,r1(x.win)]),[],["Origine","Combats","Fréquence (%)","Victoires","% victoires"],...R.zone.map(x=>[x.lbl,x.tot,r1(x.freq),x.v,r1(x.win)])],[32,10,14,10,12]);
+  add("Compétitions",[["Compétition","Date","Lieu","Athlète","Catégorie","Durée (min)","Classement","Combats","Victoires","% victoires"],...R.comps.map(c=>[c.name,c.date,c.lieu,c.ath,c.cat,c.dur,c.place,c.n,c.v,r1(c.win)])],[34,12,14,18,14,10,18,9,9,11]);
+  const fr=[["Athlète","Compétition","Catégorie","N°","Tour","Adversaire","Pays","Garde","Durée (min)","Résultat","Score athlète","Score adversaire","Shidos obtenus","Shidos pris","Golden score","Note"]],ar=[["Athlète","Compétition","Catégorie","N°","Adversaire","Côté","Score","Famille","Technique","Temps","Minute","Golden score","Points"]];
+  for(const f of R.fights){const c=compOf(f.compId)||{},a=analyse(f),sc=s=>["I","W","Y"].map(k=>s[k]?s[k]+k:"").filter(Boolean).join(" ")||"0";
+    fr.push([c.athlete,cName(c),c.cat,f.n,f.round,f.opp,f.country,LAT[f.lat]||"",f.dur,f.res==="V"?"Victoire":"Défaite",sc(a.sc.M),sc(a.sc.P),a.sc.M.S,a.sc.P.S,a.gs?"oui":"",f.note||""]);
+    for(const e of a.seq)ar.push([c.athlete,cName(c),c.cat,f.n,f.opp,e.s==="M"?"Marqué":"Pris",TYPES[e.t]+(e.t==="S"?" "+e.ord:""),e.t==="S"||e.t==="H"?"Sanctions":FAM[(TK[e.k]||{}).f]||"",TK[e.k]?TK[e.k].l:"",e.tm==null?"":fmtT(e).replace("GS ",""),e.b==null?"":["1","2","3","4","GS"][e.b],e.gs?"oui":"",e.pts])}
+  add("Combats",fr,[16,30,14,6,10,16,6,11,10,10,12,14,12,10,10,30]);
+  add("Actions",ar,[16,30,14,6,16,8,14,16,26,8,8,10,8]);
+  const out=X.write(wb,{bookType:"xlsx",type:"array"});
+  await saveFile(fname("xlsx"),new Uint8Array(out));
+  btn.disabled=false;btn.textContent="Exporter Excel";
+}
+async function exportPdf(btn){
+  btn.disabled=true;btn.textContent="Préparation…";
+  try{await loadLib(LIB_PDF);await loadLib(LIB_AT)}catch(e){toast("Impossible de charger le module PDF");btn.disabled=false;btn.textContent="Exporter PDF";return}
+  const R=report(),{jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"}),W=210,M=14;
+  const BLUE=[22,56,168],RED=[214,61,34],INK=[15,26,51],MUT=[91,102,128];
+  const txt=s=>String(s).replace(/[−–]/g,"-").replace(/…/g,"...").replace(/[«»]/g,'"');
+  doc.setFillColor(...BLUE);doc.rect(0,0,W,30,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text("Statistiques de combat",M,14);
+  doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text(txt(R.scope)+"  ·  "+new Date().toLocaleDateString("fr-FR"),M,22);
+  // KPIs
+  let y=38;const kw=(W-2*M)/R.kpis.length;
+  R.kpis.forEach((k,i)=>{const x=M+i*kw;doc.setTextColor(...BLUE);doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text(txt(k[1]),x,y);doc.setTextColor(...MUT);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.text(doc.splitTextToSize(txt(k[0]),kw-3),x,y+5)});
+  y+=16;
+  const h2=(t)=>{if(y>262){doc.addPage();y=18}doc.setTextColor(...INK);doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text(txt(t),M,y);y+=5};
+  h2("À retenir");doc.setFontSize(9.5);
+  for(const i of R.ins){doc.setFont("helvetica","bold");doc.setTextColor(...(i.tone==="b"?RED:BLUE));doc.text(txt(i.big),M,y+3.5);doc.setFont("helvetica","normal");doc.setTextColor(...INK);const l=doc.splitTextToSize(txt(i.txt),W-2*M-22);doc.text(l,M+22,y+3.5);y+=Math.max(6,l.length*4.4+1.5)}
+  y+=3;
+  // radar familles + techniques
+  const radar=(axes,cx,cy,Rr,title,team)=>{
+    doc.setTextColor(...INK);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text(txt(title),cx,cy-Rr-8,{align:"center"});
+    if(axes.length<3)return;const n=axes.length,max=Math.max(...axes.map(a=>Math.max(a.m,a.p)),...(team||[]),0.01);
+    const pt=(i,v)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*Rr*v,cy+Math.sin(a)*Rr*v]};
+    doc.setDrawColor(215,220,232);doc.setLineWidth(.2);
+    for(const r of [.25,.5,.75,1]){const p=axes.map((a,i)=>pt(i,r));p.forEach((q,i)=>{const z=p[(i+1)%n];doc.line(q[0],q[1],z[0],z[1])})}
+    axes.forEach((a,i)=>{const [x,yy]=pt(i,1);doc.line(cx,cy,x,yy);const [lx,ly]=pt(i,1.2);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(...INK);doc.text(txt(a.lbl.length>16?a.lbl.slice(0,15)+"...":a.lbl),lx,ly+1,{align:Math.abs(lx-cx)<2?"center":lx>cx?"left":"right"})});
+    const shape=(key,col)=>{const p=axes.map((a,i)=>pt(i,a[key]/max));doc.setDrawColor(...col);doc.setFillColor(...col);doc.setLineWidth(.6);
+      doc.setGState(new doc.GState({opacity:.2}));doc.lines(p.slice(1).map((q,i)=>[q[0]-p[i][0],q[1]-p[i][1]]),p[0][0],p[0][1],[1,1],"F",true);
+      doc.setGState(new doc.GState({opacity:1}));p.forEach((q,i)=>{const z=p[(i+1)%n];doc.line(q[0],q[1],z[0],z[1])})};
+    shape("p",RED);shape("m",BLUE);
+    if(team){const p=team.map((v,i)=>pt(i,v/max));doc.setDrawColor(...INK);doc.setLineWidth(.4);doc.setLineDashPattern([1.2,1],0);p.forEach((q,i)=>{const z=p[(i+1)%n];doc.line(q[0],q[1],z[0],z[1])});doc.setLineDashPattern([],0)}
+  };
+  if(y>200){doc.addPage();y=18}
+  h2("Radar technique");
+  const keep=radarMode;radarMode="fam";const ra=radarData(R).axes;radarMode="tech";const rb=radarData(R).axes;radarMode=keep;
+  const tAx=R.cmp&&R.cmp.fam?RADAR_FAM.map(([k])=>(R.cmp.fam[k]||{}).m):null;radar(ra,M+42,y+44,28,"Familles (pts / combat)",tAx&&tAx.every(v=>v!=null)?tAx:null);radar(rb,W-M-48,y+44,28,"8 techniques (nb de scores)");
+  doc.setFontSize(8);doc.setFillColor(...BLUE);doc.rect(M,y+84,3,3,"F");doc.setTextColor(...INK);doc.text("Marqués",M+5,y+86.5);doc.setFillColor(...RED);doc.rect(M+24,y+84,3,3,"F");doc.text("Pris",M+29,y+86.5);if(R.cmp){doc.setDrawColor(...INK);doc.setLineDashPattern([1.2,1],0);doc.line(M+42,y+85.5,M+50,y+85.5);doc.setLineDashPattern([],0);doc.text(txt(R.cmp.label+" (marqués)"),M+52,y+86.5)}
+  y+=94;
+  const table=(title,head,body,opts={})=>{h2(title);doc.autoTable(Object.assign({startY:y,head:[head.map(txt)],body:body.map(r=>r.map(c=>txt(c==null?"":c))),margin:{left:M,right:M},styles:{font:"helvetica",fontSize:8.5,cellPadding:1.6,textColor:INK},headStyles:{fillColor:BLUE,textColor:255},alternateRowStyles:{fillColor:[244,246,251]}},opts));y=doc.lastAutoTable.finalY+8};
+  const winCol=(i)=>({didParseCell:d=>{if(d.section==="body"&&d.column.index===i){const v=parseFloat(d.cell.raw);if(!isNaN(v)){if(v>=R.gv+10)d.cell.styles.textColor=BLUE;else if(v<=R.gv-10)d.cell.styles.textColor=RED;d.cell.styles.fontStyle="bold"}}}});
+  const C=R.cmp,CT=C&&C.tact,CS=C?C.short:"";
+  table("Comparaison avec le collectif"+(C?" ("+C.label+")":""),["Indicateur",F.ath||"Sélection",...(C?[CS,"Écart"]:[])],R.cmpT.map(r=>[r.lbl,r.txtMe,...(C?[r.txtEq,r.txtD]:[])]),C?{didParseCell:d=>{if(d.section==="body"&&d.column.index===3){const t=R.cmpT[d.row.index].tone;if(t)d.cell.styles.textColor=t==="g"?BLUE:RED;d.cell.styles.fontStyle="bold"}}}:{});
+  table("Analyse tactique",["Situation","Combats","Fréquence","% victoires",...(CT?[CS+" fréq.",CS+" % V"]:[])],R.tact.map((r,i)=>[r.lbl,r.tot+" / "+R.N,fp(r.freq),r.tot?fp(r.win):"-",...(CT?[fp(CT[i].freq),fp(CT[i].win)]:[])]),winCol(3));
+  table("Rythme du combat",["Période","Pts marqués / combat","Pts pris / combat","% pts marqués","% pts pris"],R.rhythm.map(x=>[x.lbl,fmt(x.m,2),fmt(x.p,2),fp(x.ms),fp(x.ps)]));
+  const CF=k=>C&&C.fam&&C.fam[k]||{};
+  table("Système d'attaque (pts / combat)",["Famille","Marqués","Pris",...(C?[CS+" marqués",CS+" pris"]:[])],R.fam.map(x=>[x.lbl,fmt(x.m,2),fmt(x.p,2),...(C?[CF(x.k).m==null?"-":fmt(CF(x.k).m,2),CF(x.k).p==null?"-":fmt(CF(x.k).p,2)]:[])]));
+  const tb=(arr,tq)=>arr.map(t=>[t.lbl,`${t.I||0}/${t.W||0}/${t.Y||0}`,fp(t.share),fmt(t.ppc,2),...(C?[(tq||{})[t.k]==null?"-":fmt(tq[t.k],2)]:[])]);
+  const tH=["Technique","I/W/Y","% des scores","Pts / combat",...(C?[CS+" pts / c."]:[])];
+  table("Techniques qui marquent",tH,tb(R.techM,C&&C.tech));
+  table("Techniques subies",tH,tb(R.techP,C&&C.techP),{headStyles:{fillColor:RED,textColor:255}});
+  table("Adversaires : garde",["Garde","Combats","Fréquence","% victoires"],R.lat.map(x=>[x.lbl,x.tot,fp(x.freq),fp(x.win)]),winCol(3));
+  table("Adversaires : origine",["Origine","Combats","Fréquence","% victoires"],R.zone.map(x=>[x.lbl,x.tot,fp(x.freq),fp(x.win)]),winCol(3));
+  table("Compétitions",["Compétition","Catégorie","Durée","Classement","V / C","% victoires"],R.comps.map(c=>[c.name,c.cat,c.dur+" min",c.place,c.v+" / "+c.n,c.n?fp(c.win):"-"]),winCol(5));
+  const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(...MUT);doc.text(`Page ${i} / ${pages}`,W-M,290,{align:"right"})}
+  await saveFile(fname("pdf"),doc.output("arraybuffer"));
+  btn.disabled=false;btn.textContent="Exporter PDF";
+}
+const numIn=v=>{v=String(v||"").trim().replace(",",".");if(!v)return null;const n=parseFloat(v);return Number.isFinite(n)?n:null};
+async function saveRef(obj){
+  if(db){try{await db.doc("settings/teamref").set(obj);toast("Référence enregistrée")}catch(e){toast("Enregistrement refusé ("+(e&&e.code||"erreur")+")")}}
+  else{REF=obj;if(GH_MODE)saveLocal();else try{localStorage.setItem("jstat-ref",JSON.stringify(obj))}catch(e){}toast("Référence enregistrée");renderAll()}
+}
+$("v-stats").addEventListener("change",e=>{if(e.target.id==="cmpSel"){cmpMode=e.target.value;try{localStorage.setItem("jstat-cmp",cmpMode)}catch(x){}renderStats()}});
+$("v-stats").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.id==="rfSave"){const vals={};document.querySelectorAll("[data-rk]").forEach(i=>{const n=numIn(i.value);if(n!=null)vals[i.dataset.rk]=n});
+    const tech={};document.querySelectorAll("[data-rt]").forEach(i=>{const n=numIn(i.value);if(n!=null)tech[i.dataset.rt]=n});
+    const nk=$("rfNewK").value,nv=numIn($("rfNewV").value);if(nk&&nv!=null)tech[nk]=nv;
+    saveRef({label:$("rfLabel").value.trim()||"Référence équipe",vals,tech});return}
+  if(b.dataset.rm){radarMode=b.dataset.rm;renderStats();return}
+  if(b.id==="xXlsx")exportXlsx(b);if(b.id==="xPdf")exportPdf(b)});
+
+// ---------- Saisie ----------
+let ncOpen=false,ncEvtTouched=false;
+function renderCompSelect(){
+  const cs=comps().filter(c=>!F.ath||c.athlete===F.ath);
+  if(draft.compId&&!compOf(draft.compId))draft.compId="";
+  if(!draft.compId&&cs.length)draft.compId=cs[cs.length-1].id;
+  $("sComp").innerHTML=cs.map(c=>`<option value="${esc(c.id)}" ${c.id===draft.compId?"selected":""}>${esc(cName(c))}${F.ath?"":" — "+esc(c.athlete)}</option>`).join("")+`<option value="__new">+ Inscrire à une compétition…</option>`;
+  if(ncOpen||!cs.length)$("sComp").value="__new";
+  $("newComp").classList.toggle("hide",!(ncOpen||!cs.length));
+  const pv=$("ncPlace").value||"";
+  $("ncPlace").innerHTML=Object.entries(PLACES).map(([k,v])=>`<option value="${k}" ${k===pv?"selected":""}>${v}</option>`).join("");
+  const ev=events(),cur=$("ncEvt").value;
+  $("ncEvt").innerHTML=`<option value="__new">+ Nouvelle compétition</option>`+ev.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.date?" · "+esc(e.date):""}</option>`).join("");
+  $("ncEvt").value=ncEvtTouched&&cur&&(cur==="__new"||evtOf(cur))?cur:(ev.length?ev[0].id:"__new");
+  $("ncNew").classList.toggle("hide",$("ncEvt").value!=="__new");
+  if(!$("ncAth").value)$("ncAth").value=F.ath||"";
+}
+function renderBuilder(){
+  document.querySelectorAll(".side [data-s]").forEach(b=>b.classList.toggle("on",b.dataset.s===B.s));
+  $("bType").innerHTML=Object.entries(TYPES).map(([k,v])=>`<button class="chip ${B.t===k?"on":""}" data-t="${k}">${v}</button>`).join("");
+  const isSan=B.t==="S"||B.t==="H";
+  $("techLbl").textContent=isSan?"Motif de la sanction":"Technique";
+  $("bFams").classList.toggle("hide",isSan);
+  $("bFams").innerHTML=Object.entries(FAM).filter(([k])=>k!=="san").map(([k,v])=>`<button class="chip ${B.fam===k?"on":""}" data-f="${k}">${v.replace("Techniques ","")}</button>`).join("");
+  const div=isSan?"sautre":"autre";
+  const list=TECH.filter(t=>t[0]!==div&&(isSan?t[2]==="san":t[2]===B.fam));
+  const dv=TK[div];
+  $("bTech").innerHTML=list.map(t=>`<button class="chip ${B.k===t[0]?"on":""}" data-k="${esc(t[0])}">${esc(t[1])}</button>`).join("")
+    +`<button class="chip div ${B.k===div?"on":""}" data-k="${div}" title="${esc(dv.l)}">Diverses</button><button class="chip add" id="bOther">+ Autre…</button>`;
+  $("bGs").classList.toggle("on",B.gs);
+}
+function parseT(v){const d=String(v).replace(/\D/g,"");if(!d)return null;const s=d.length<=2?+d:+d.slice(0,-2)*60+ +d.slice(-2);return d.length>2&&+d.slice(-2)>59?NaN:s}
+function renderDraft(){
+  $("dN").value=draft.n;$("dRound").value=draft.round;$("dOpp").value=draft.opp;$("dCty").value=draft.country;$("dNote").value=draft.note;
+  $("dLat").innerHTML=Object.entries(LAT).map(([k,v])=>`<button class="chip ${draft.lat===k?"on":""}" data-l="${k}">${v}</button>`).join("");
+  const ed=effDur();
+  $("dDur").innerHTML=Object.entries(DURS).map(([k,v])=>`<button class="chip ${+k===ed?"on":""}" data-d="${k}">${v}</button>`).join("");
+  renderTimeline();
+}
+const effDur=()=>+draft.dur||compDur(draft.compId);
+function renderTimeline(){
+  const a=analyse(Object.assign({},draft,{dur:effDur()}));
+  const lbl=s=>["I","W","Y"].map(k=>s[k]?(s[k]+k):"").filter(Boolean).join(" ")+(s.S?` · ${s.S} sh`:"")||"0";
+  $("scM").textContent=lbl(a.sc.M);$("scP").textContent=lbl(a.sc.P);
+  $("tl").innerHTML=a.seq.length?a.seq.map(e=>`<div class="ev ${e.s}"><time>${fmtT(e)}</time><span><b>${e.s==="M"?"Marqué":"Pris"}</b> · ${TYPES[e.t]}${e.t==="S"?" "+e.ord:""} · ${esc(TK[e.k]?TK[e.k].l:"")}</span><button data-del="${e.i}" aria-label="Supprimer">✕</button></div>`).join(""):'<p class="note">Aucune action. Un combat sans score se termine aussi sur victoire ou défaite.</p>';
+  if(!draft.res){const s=suggest(draft);document.querySelectorAll("#dRes button").forEach(b=>{b.classList.remove("on");b.style.borderStyle=b.dataset.r===s?"dashed":""})}
+  else document.querySelectorAll("#dRes button").forEach(b=>{b.style.borderStyle="";b.classList.toggle("on",b.dataset.r===draft.res)});
+  $("dSave").textContent=draft.id?"Mettre à jour le combat":"Enregistrer le combat";
+}
+// ---------- Combats ----------
+function renderCombats(){
+  const {cs,fights}=scoped(F);
+  if(!cs.length){$("v-combats").innerHTML=`<div class="card empty">Aucune compétition.</div>`;return}
+  $("v-combats").innerHTML=`<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px"><button id="csv">Copier en CSV (tableur)</button></div><div class="grid">`+cs.slice().reverse().map(c=>{
+    const fs=fights.filter(f=>f.compId===c.id).sort((a,b)=>(+a.n||0)-(+b.n||0));
+    return `<div class="card"><div class="compH"><div><h2>${esc(cName(c))}</h2><p class="sub">${esc(c.athlete)} · ${esc(c.cat)}${cDate(c)?" · "+esc(cDate(c)):""}</p></div>
+     <div style="display:flex;gap:6px"><select data-cdur="${esc(c.id)}" aria-label="Durée des combats">${Object.entries(DURS).map(([k,v])=>`<option value="${k}" ${+k===compDur(c.id)?"selected":""}>${v}</option>`).join("")}</select>
+     <select data-place="${esc(c.id)}" aria-label="Classement">${Object.entries(PLACES).map(([k,v])=>`<option value="${k}" ${k===(c.place||"")?"selected":""}>${v}</option>`).join("")}</select></div></div>
+     ${fs.map(f=>{const a=analyse(f);return `<div class="fight"><div><span class="tag ${f.res}">${f.res||"?"}</span> <b>${esc(f.opp||"Adversaire")}</b> <span class="note">${esc(f.country)} · ${esc(LAT[f.lat]||"")}${f.round?" · "+esc(f.round):""}${f.n?" · n°"+esc(f.n):""}${+f.dur&&+f.dur!==compDur(c.id)?" · "+esc(f.dur)+" min":""}</span>
+      <div class="note">${a.seq.filter(e=>e.t!=="S").map(e=>`${e.s==="M"?"+":"−"}${TYPES[e.t]} ${esc(TK[e.k]?TK[e.k].l:"")} ${fmtT(e)}`).join(" · ")||"Pas de score"}${a.sc.M.S||a.sc.P.S?` · shidos ${a.sc.M.S}/${a.sc.P.S}`:""}${f.note?" · "+esc(f.note):""}</div></div>
+      <div class="acts"><button data-edit="${esc(f.id)}">Modifier</button><button class="danger" data-delf="${esc(f.id)}">Suppr.</button></div></div>`}).join("")||'<p class="note">Aucun combat.</p>'}
+     <div class="acts" style="display:flex;gap:6px;margin-top:10px"><button data-addto="${esc(c.id)}">+ Combat</button>${fs.length?"":`<button class="danger" data-delc="${esc(c.id)}">Supprimer la compétition</button>`}</div></div>`}).join("")+`</div>`;
+}
+function csv(){
+  const {fights}=scoped(F),rows=[["Athlète","Compétition","Catégorie","Classement","N°","Tour","Adversaire","Pays","Garde","Durée (min)","Résultat","Côté","Score","Technique","Temps","GS"]];
+  for(const f of fights){const c=compOf(f.compId)||{};const a=analyse(f);const base=[c.athlete,cName(c),c.cat,PLACES[c.place]||"",f.n,f.round,f.opp,f.country,LAT[f.lat]||"",f.dur,f.res];
+    if(!a.seq.length)rows.push(base.concat(["","","","",""]));
+    for(const e of a.seq)rows.push(base.concat([e.s==="M"?"Marqué":"Pris",TYPES[e.t]+(e.t==="S"?" "+e.ord:""),TK[e.k]?TK[e.k].l:"",e.tm==null?"":fmtT(e).replace("GS ",""),e.gs?"oui":""]))}
+  return rows.map(r=>r.map(x=>{x=String(x==null?"":x);return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(";")).join("\n");
+}
+// ---------- athlètes ----------
+function athRecs(){const m=new Map();(S.athletes||[]).forEach(a=>a&&a.name&&m.set(a.name,a));S.comps.forEach(c=>{if(c.athlete&&!m.has(c.athlete))m.set(c.athlete,{id:null,name:c.athlete})});return[...m.values()].sort((a,b)=>a.name.localeCompare(b.name))}
+function openPanel(id){["athPanel","impPanel","histPanel","codesPanel"].filter(x=>$(x)).forEach(x=>$(x).classList.toggle("hide",x!==id));if(id)$(id).scrollIntoView({behavior:"smooth",block:"start"})}
+function renderAthPanel(){
+  const rows=athRecs().map((a,i)=>{const n=S.comps.filter(c=>c.athlete===a.name).length;
+    return`<div class="athrow" data-i="${i}"><input data-af="name" value="${esc(a.name)}" aria-label="Nom"><input data-af="weight" value="${esc(a.weight||"")}" placeholder="Poids (ex. -73 kg)" aria-label="Catégorie de poids">
+    <select data-af="lat" aria-label="Garde">${Object.entries({"":"Garde ?",...LAT}).map(([k,v])=>`<option value="${k}" ${k===(a.lat||"")?"selected":""}>${v}</option>`).join("")}</select>
+    <span class="note">${n} compét.</span><span class="acts"><button data-asave="${i}">Enregistrer</button>${n?"":`<button class="danger" data-adel="${i}">Suppr.</button>`}</span></div>`}).join("");
+  $("athList2").innerHTML=rows||'<p class="note">Aucun athlète pour l\'instant.</p>';
+}
+async function saveAth(rec,old){
+  const name=rec.name.trim();if(!name){toast("Le nom est obligatoire");return}
+  if(old&&old.name!==name&&athRecs().some(a=>a.name===name)){toast("Ce nom existe déjà");return}
+  const doc={id:old&&old.id||uid("a"),name,weight:rec.weight||"",lat:rec.lat||""};
+  await put("athletes",doc,true);
+  if(old&&old.name!==name){for(const c of S.comps.filter(c=>c.athlete===old.name))await put("comps",Object.assign({},c,{athlete:name}),true);if(F.ath===old.name)F.ath=name}
+  saveLocal();renderAll();renderAthPanel();toast("Athlète enregistré");
+}
+// ---------- import Excel ----------
+const norm=s=>String(s==null?"":s).replace(/\u00a0/g," ").replace(/[–—]/g,"-").replace(/[’‘]/g,"'").replace(/\s+/g," ").trim();
+const TECH_RX=[["bless","bless"],["tsubame","tsub"],["jett","jj"],["ura ?nage|\\buran\\b|\\bira ?nage","ura"],["o ?uchi (dans|sur) sut?emi","ousutemi"],["dans sumi|sur sutemi|dans sutemi","sutemi"],["divers ?contres?","ctrdiv"],["tani ?otoshi ?\\(? ?contre|tani otoshi en contre","taniC"],["sukashi|sukasho","sukashi"],["yoko ?guru","yokogc"],["o ?soto ?\\(? ?contre|o ?soto ?gaeshi","gaeshi"],["sumi ?gaeshi","sumi"],["sumi ?otoshi","sumiot"],["gaeshi","gaeshi"],["ctre|contre|corps ?[aà] ?corps|votre de","cac"],["harai ?(makikomi|mkk)","haraimk"],["o ?soto ?(makikomi|mkk)","osotomk"],["harai ?tsuri","haraitk"],["sasae","sasae"],["uki ?goshi","ukig"],["kubi","kubi"],["uc?hi ?m(at|\\b)|\\bu ?m\\b","uchi"],["ashi ?guruma","ashig"],["\\bo ?gos?hi","ogoshi"],["koshi ?guruma","koshig"],["harai","harai"],["utsuri","utsuri"],["sode","sode"],["morote","morote"],["eri ?seoi","eri"],["eri ?otoshi","eriot"],["tai ?otoshi|taiotoshi|t'ai ?otoshi|\\btaiot","tai"],["\\beri\\b","eri"],["ippon ?-? ?ko ?uchi|ippon ?ko\\b","ipponko"],["ippon ?-? ?o ?uchi","ipponou"],["seoi|\\bippon\\b|\\bipp\\b","seoi"],["kata ?guruma|kataguruma|\\bkata\\b","kata"],["sumi","sumi"],["yoko ?tom","yokot"],["tomoe|tomorrow","tomoe"],["yoko ?gake","yokogk"],["\\bo ?uchi","ouchi"],["\\bko ?uchi|\\bko ?ichi","kouchi"],["ko ?sos?to ?gake","kosotogk"],["ko ?sos?to|kosos?to","kosotog"],["\\bo ?soto|\\bos ?oto\\b","osoto"],["tani","tani"],["okuri","okuri"],["de ?ashi","deashi"],["balayage","bal"],["juji|clef|cl[ée]\\b|kansetsu|bras|\\bkan\\b","clef"],["[ée]trangl|shime|\\b[ée]tr\\b|sankaku|\\bs?a?kku\\b","etr"],["immo|osae|kesa|\\bimm\\b|ne ?waza","immo"]].map(([r,k])=>[new RegExp(r,"i"),k]);
+const SAN_RX=[["moul","moul"],["refus","refus"],["\\bfa\\b|fausse","fa"],["post|d[ée]fensi","post"],["jambe|\\bjbe\\b","jambe"],["doigt","doigts"],["t[êe]te","tete"],["crois","crois"],["ruptur","rupture"],["chouchou","chouchou"],["temps|passiv","temps"],["sortie","sortie"],["ceinture","ceint"],["sankaku","sank"],["diving|plongeon","diving"],["fauch","fauch"],["liane","liane"]].map(([r,k])=>[new RegExp(r,"i"),k]);
+function parseEvent(side,body){
+  // abréviations de saisie rapide : I/IPP, W/WZ, Y/YU, S/SH, H
+  body=String(body).replace(/[’‘`]/g,"'").replace(/(\d)\s*\+\s*(\d{2})(?!\d)/g,"$1-$2").replace(/\bmkkmi?\b/gi,"makikomi").replace(/\bwaa\b/gi,"waza");
+  body=body.replace(/^\s*(ipp|i)\b\.?/i,"ippon ").replace(/^\s*(wz|wa|w)\b\.?/i,"waza ").replace(/^\s*(yu|y)\b\.?/i,"yuko ").replace(/^\s*(sh|s)\b\.?/i,"shido ").replace(/^\s*(hsk|h)\b\.?/i,"hansoku ");
+  const low=body.toLowerCase();const found=[["ippon","I"],["waza","W"],["yuko","Y"],["shido","S"],["hansoku","H"]].map(([w,t])=>[low.indexOf(w),t,w]).filter(x=>x[0]>=0).sort((a,b)=>a[0]-b[0])[0];
+  if(!found)return null;
+  const t=found[1],rest=(body.slice(0,found[0])+" "+body.slice(found[0]+found[2].length)).replace(/-?ari/i,"");
+  let tm=null,m=[...rest.matchAll(/(\d{1,2})\s*[-:']\s*(\d{2})(?!\d)/g)].pop();
+  if(m)tm=+m[1]*60+ +m[2];else{const s=rest.match(/\b(\d{1,3})\s*(?:s\b|gs\b|sec)/i);if(s)tm=+s[1];else{const c=rest.match(/(?:^|[\s+])([0-9])([0-5]\d)(?=\s|$)/);if(c)tm=+c[1]*60+ +c[2]}}
+  const gs=/\bgs\b|golden|\+\s*\d/i.test(rest);
+  const techTxt=rest.replace(/(\d{1,2})\s*[-:']\s*(\d{2})/g," ").replace(/(?:^|[\s+])\d{3}(?=\s|$)/g," ").replace(/golden score|au gs|\bgs\b/gi," ");
+  const san=t==="S"||t==="H",nt=" "+normName(techTxt)+" ";
+  const byLabel=custom=>TECH.filter(x=>!!x[3]===custom&&x[0]!=="autre"&&x[0]!=="sautre"&&(san?x[2]==="san":x[2]!=="san")&&nt.includes(" "+normName(x[1])+" ")).sort((a,b)=>b[1].length-a[1].length)[0];
+  let k=null;const ct=byLabel(true);if(ct)k=ct[0];
+  if(!k)for(const [rx,key] of (san?SAN_RX:TECH_RX))if(rx.test(techTxt)){k=key;break}
+  if(!k){const bt=byLabel(false);if(bt)k=bt[0]}
+  if(!k&&/\bdivers/i.test(techTxt))k=san?"sautre":"autre";
+  const known=!!k;if(!k)k=t==="S"||t==="H"?"sautre":"autre";
+  let n=1;if(t==="S"){const c=body.match(/(\d)\s*shido/i);if(c&&+c[1]>1&&+c[1]<=3){n=+c[1];tm=null}}
+  return{evs:Array.from({length:n},()=>({s:side,t,k,tm,gs})),known};
+}
+function parseFight(line,firstName){
+  const m=line.match(/^(\d+)/);if(!m)return null;
+  const toks=line.split(/[\s\-]+/);const r=toks.slice(1).find(x=>x==="V"||x==="D");if(!r)return null;
+  const cm=[...line.matchAll(/\(([A-Za-z]{3})\)/g)].pop();const country=cm?cm[1].toUpperCase():"";
+  const before=cm?line.slice(0,cm.index):line,after=cm?line.slice(cm.index+cm[0].length):"";
+  const seg=before.split("-").pop();
+  const drop=new Set(["v","d","rep","fin","pl",...(firstName||"").toLowerCase().split(/\s+/)]);
+  const opp=seg.split(/\s+/).filter(w=>w&&!/^\d+$/.test(w)&&!/^\d\/\d+$/.test(w)&&!drop.has(w.toLowerCase())).join(" ").trim();
+  let round="";const rr=line.match(/\b1\/(\d+)/);if(rr)round="1/"+rr[1];else if(/\bfin/i.test(line))round="Finale";else if(/\bpl\.?\s*3/i.test(line))round="Place 3";else if(/\brep/i.test(line))round="Repêchage";
+  const a=after.toLowerCase();const lat=/ambi/.test(a)?"A":/gauch|\bga\b|\bg\b/.test(a)?"G":/dr|\bd\b/.test(a)?"D":"D";
+  return{n:+m[1],res:r,opp,country,lat,round,ev:[],note:"",latGuess:!/ambi|gauch|\bga\b|\bg\b|dr|\bd\b/.test(a)};
+}
+const catOf=s=>/senior/i.test(s)?"Seniors":/junior|u21/i.test(s)?"Juniors":/cadet|u18|minime|u15/i.test(s)?"Cadets / U18":/v[ée]t[ée]ran/i.test(s)?"Vétérans":"Autre";
+// En-tête de compétition = cellule fusionnée de la colonne A, fond saumon (thème « Accent 2 » éclairci ou teinte saumon/rose)
+function isSalmon(c){
+  const f=c&&c.s&&c.s.fgColor;if(!f)return false;
+  if(f.theme===5&&(f.tint||0)>0)return true;
+  const h=String(f.rgb||"").slice(-6);if(!/^[0-9a-f]{6}$/i.test(h))return false;
+  const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);
+  return r>=0xE6&&r>g&&g>=b&&g>=0x99&&r-b>=0x18;
+}
+function parseCoachSheet(name,ws,X){
+  if(!ws||!ws["!ref"])return null;
+  const R=X.utils.decode_range(ws["!ref"]);
+  const cellA=r=>ws[X.utils.encode_cell({r,c:0})];
+  const txt=r=>{const c=cellA(r);return c?norm(c.w!=null?c.w:c.v):""};
+  let start=-1;for(let r=R.s.r;r<=R.e.r;r++)if(/d[ée]tail des combats/i.test(txt(r))){start=r;break}
+  if(start<0)return null;
+  const mergedA=new Set((ws["!merges"]||[]).filter(m=>m.s.c===0&&m.e.c>0).map(m=>m.s.r));
+  const heads=new Set();
+  for(let r=start+1;r<=R.e.r;r++)if(mergedA.has(r)&&txt(r)&&isSalmon(cellA(r)))heads.add(r);
+  // Repli si les couleurs ne sont pas lisibles : cellules fusionnées de la colonne A qui ne sont ni un combat ni une action
+  if(!heads.size)for(let r=start+1;r<=R.e.r;r++){const t=txt(r);if(mergedA.has(r)&&t&&!/^\d/.test(t)&&!/^[MP](?:\s*-\s*|\s+)/.test(t))heads.add(r)}
+  const first=name.trim().split(/\s+/)[0];
+  const out={sheet:name,athlete:name.trim().charAt(0).toUpperCase()+name.trim().slice(1).toLowerCase(),comps:[],bad:[]};
+  let comp=null,fight=null;
+  for(let r=start+1;r<=R.e.r;r++){
+    const line=txt(r);if(!line||!/[a-z0-9]/i.test(line))continue;
+    if(heads.has(r)){comp={name:line.replace(/\s+-\s*$/,""),cat:catOf(line),fights:[]};out.comps.push(comp);fight=null;continue}
+    if(!comp){out.bad.push(line);continue}
+    if(line.startsWith("(")){if(fight)fight.note=(fight.note?fight.note+" · ":"")+line.replace(/^\(|\)$/g,"");continue}
+    const em=line.match(/^([MP])(?:\s*-\s*|\s+)(.*)$/);
+    if(em&&!/^\d/.test(line)){if(!fight){out.bad.push(line);continue}const p=parseEvent(em[1].toUpperCase(),em[2]);if(!p){out.bad.push(line);continue}fight.ev.push(...p.evs);if(!p.known)fight.unk=(fight.unk||0)+1;continue}
+    const f=parseFight(line,first);
+    if(f){fight=f;comp.fights.push(f);continue}
+    out.bad.push(line);
+  }
+  out.comps=out.comps.filter(c=>c.fights.length);
+  return out.comps.length?out:null;
+}
+function sheetObjs(X,wb,names){
+  const n=wb.SheetNames.find(x=>names.some(y=>normName(y)===normName(x)));if(!n)return[];
+  const rows=X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""});const h=(rows[0]||[]).map(normName);
+  return rows.slice(1).filter(r=>r.some(c=>norm(c)!=="")).map(r=>{const o={};h.forEach((k,i)=>{if(k&&!(k in o))o[k]=norm(r[i])});return o});
+}
+const pick=(o,...ks)=>{for(const k of ks){const v=o[normName(k)];if(v)return v}for(const k of ks){const nk=normName(k)+" ";const hit=Object.keys(o).find(x=>x.startsWith(nk));if(hit&&o[hit])return o[hit]}return""};
+function placeOf(v){if(!v)return"";if(v in PLACES)return v;const n=normName(v);for(const [k,l] of Object.entries(PLACES))if(k&&normName(l)===n)return k;
+  if(/^or\b|^1(er)?\b|^gold/.test(n))return"OR";if(/argent|^2/.test(n))return"AR";if(/bronze|^3/.test(n))return"BR";if(/^5/.test(n))return"5";if(/^7/.test(n))return"7";if(/nc.*1|1 v/.test(n))return"NC1";if(/^nc|non class/.test(n))return"NC0";return""}
+function latOf(v){const n=normName(v);return /^a/.test(n)?"A":/^g/.test(n)?"G":"D"}
+function famOf(v){const n=normName(v);if(!n)return"";for(const [k,l] of Object.entries(FAM))if(normName(l)===n||normName(l).replace("techniques ","")===n)return k;
+  return /sanction/.test(n)?"san":/ne ?waza|sol/.test(n)?"nw":/contre/.test(n)?"ctr":/arriere/.test(n)?"arr":/balay/.test(n)?"bal":/avant/.test(n)?"avt":"aut"}
+function typeOf(v){const n=normName(v);return /^ippon/.test(n)?"I":/^waza/.test(n)?"W":/^yuko/.test(n)?"Y":/^shido/.test(n)?"S":/^hansoku/.test(n)?"H":""}
+function timeOf(v){v=String(v||"").trim();if(!v)return null;const m=v.match(/^(\d{1,2})\D+(\d{1,2})/);if(m)return +m[1]*60+ +m[2];const t=parseT(v);return Number.isNaN(t)?null:t}
+// Feuilles de combats : l'onglet « Combats », ou tout onglet avec les colonnes Adversaire + Actions (un onglet par athlète).
+function combatRows(X,wb){
+  const out=[];
+  for(const n of wb.SheetNames){const nn=normName(n);if(/^(codes|listes|mode d|aide|synthese|actions|competitions)/.test(nn))continue;
+    const rows=X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""});const h=(rows[0]||[]).map(normName);
+    const hasA=h.some(k=>k==="actions"||k.startsWith("actions "));if(nn!=="combats"&&!(hasA&&h.includes("adversaire")))continue;
+    let last={comp:"",cat:""};
+    for(const r of rows.slice(1)){if(!r.some(c=>norm(c)!==""))continue;const o={};h.forEach((k,i)=>{if(k&&!(k in o))o[k]=norm(r[i])});
+      if(!pick(o,"Athlète","Athlete")&&nn!=="combats")o["athlete"]=String(n).trim();
+      const cn=pick(o,"Compétition","Competition");if(cn){if(cn!==last.comp)last={comp:cn,cat:""};}else if(last.comp)o["competition"]=last.comp;
+      const ct=pick(o,"Catégorie","Categorie");if(ct)last.cat=ct;else if(last.cat)o["categorie"]=last.cat;
+      out.push(o)}}
+  return out;
+}
+function parseAppBook(X,wb){
+  const fRows=combatRows(X,wb);if(!fRows.length)return null;
+  const cRows=sheetObjs(X,wb,["Compétitions","Competitions"]),aRows=sheetObjs(X,wb,["Actions"]);
+  const by={};const getA=a=>by[a]=by[a]||{sheet:"Modèle Excel (Compétitions · Combats · Actions)",athlete:a,comps:[],bad:[],map:{},newTechs:{}};
+  const SIMPLE=/^(seniors?|juniors?|u21|cadet(te)?s?|u18|cadets u18|veterans?|minimes?|u15)$/;
+  const catNorm=v=>{v=String(v||"").trim();return !v?"":SIMPLE.test(normName(v))?catOf(v):v};
+  const catKey=v=>normName(catNorm(v));
+  const getC=(A,name,cat)=>{const k=normName(name)+"|"+catKey(cat);if(A.map[k])return A.map[k];
+    if(!cat){const any=A.comps.find(c=>normName(c.name)===normName(name));if(any)return any}
+    const c=A.map[k]={name,date:"",lieu:"",cat:cat?catNorm(cat):catOf(name),dur:4,place:"",fights:[]};A.comps.push(c);return c};
+  for(const r of cRows){const name=pick(r,"Compétition","Competition"),ath=pick(r,"Athlète","Athlete");if(!name||!ath)continue;const c=getC(getA(ath),name,pick(r,"Catégorie","Categorie"));
+    c.date=pick(r,"Date")||c.date;c.lieu=pick(r,"Lieu")||c.lieu;c.dur=+pick(r,"Durée (min)","Durée")||c.dur;c.place=placeOf(pick(r,"Classement"))||c.place}
+  const fk={};
+  for(const r of fRows){const ath=pick(r,"Athlète","Athlete"),cn=pick(r,"Compétition","Competition");if(!ath||!cn)continue;const A=getA(ath),C=getC(A,cn,pick(r,"Catégorie","Categorie")),ck=catKey(C.cat);
+    const n=pick(r,"N°","N","Numéro"),opp=pick(r,"Adversaire"),dur=+pick(r,"Durée (min)","Durée");
+    const f={n:+n||n,round:pick(r,"Tour"),opp,country:pick(r,"Pays").toUpperCase(),lat:latOf(pick(r,"Garde")),res:/^v/i.test(pick(r,"Résultat","Resultat"))?"V":"D",ev:[],note:pick(r,"Note"),dur:dur&&dur!==C.dur?dur:null};
+    const pl=placeOf(pick(r,"Classement"));if(pl)C.place=pl;const dt=pick(r,"Date");if(dt&&!C.date)C.date=dt;const li=pick(r,"Lieu");if(li&&!C.lieu)C.lieu=li;
+    const txt=pick(r,"Actions","Actions du combat","Déroulé");
+    if(txt){for(const part of txt.split(/[;\n|]+/).map(x=>norm(x)).filter(Boolean)){
+      const em=part.match(/^([MP])(?:\s*-\s*|\s+)(.*)$/i);const p2=em&&parseEvent(em[1].toUpperCase(),em[2]);
+      if(!p2){A.bad.push(`n°${n||"?"} ${opp} : « ${part} » non compris (commence par M ou P, puis I/W/Y/S/H)`);continue}
+      f.ev.push(...p2.evs);if(!p2.known)f.unk=(f.unk||0)+1}}
+    C.fights.push(f);for(const c2 of [ck,""]){fk[[normName(ath),normName(cn),c2,normName(n||opp)].join("|")]=fk[[normName(ath),normName(cn),c2,normName(n||opp)].join("|")]||f;if(opp)fk[[normName(ath),normName(cn),c2,"opp "+normName(opp)].join("|")]=fk[[normName(ath),normName(cn),c2,"opp "+normName(opp)].join("|")]||f}}
+  for(const r of aRows){const ath=pick(r,"Athlète","Athlete"),cn=pick(r,"Compétition","Competition"),n=pick(r,"N°","N","Numéro"),opp=pick(r,"Adversaire"),ck=catKey(pick(r,"Catégorie","Categorie"));
+    const f=fk[[normName(ath),normName(cn),ck,normName(n||opp)].join("|")]||(opp&&fk[[normName(ath),normName(cn),ck,"opp "+normName(opp)].join("|")]);
+    const A=getA(ath);if(!f){A.bad.push(`Action sans combat correspondant : ${ath} · ${cn} · n°${n||"?"}`);continue}
+    const t=typeOf(pick(r,"Score"));if(!t){A.bad.push(`Score non reconnu « ${pick(r,"Score")} » (${ath} · n°${n})`);continue}
+    const san=t==="S"||t==="H",lab=pick(r,"Technique","Motif");let k=san?"sautre":"autre";
+    if(lab){const hit=TECH.find(x=>normName(x[1])===normName(lab)&&(san?x[2]==="san":x[2]!=="san"))||TECH.find(x=>normName(x[1])===normName(lab));
+      if(hit)k=hit[0];else if(/^divers/i.test(normName(lab)))k=san?"sautre":"autre";else{k="new:"+lab;A.newTechs[lab]=san?"san":(famOf(pick(r,"Famille"))||"aut")}}
+    f.ev.push({s:/^m/i.test(pick(r,"Côté","Cote"))?"M":"P",t,k,tm:timeOf(pick(r,"Temps")),gs:/^(oui|o|x|1|vrai|true|gs)$/i.test(pick(r,"Golden score","GS"))})}
+  return Object.values(by).filter(a=>a.comps.length).map(a=>{a.comps=a.comps.filter(c=>c.fights.length);return a}).filter(a=>a.comps.length);
+}
+let IMP=null;
+async function readImport(file){
+  try{await loadLib(LIB_XLSX)}catch(e){toast("Impossible de charger le module Excel");return}
+  const X=window.XLSX;let wb;try{wb=X.read(await file.arrayBuffer(),{type:"array",cellStyles:true})}catch(e){toast("Fichier illisible");return}
+  let res=parseAppBook(X,wb);
+  if(!res){res=[];for(const n of wb.SheetNames){const p=parseCoachSheet(n,wb.Sheets[n],X);if(p)res.push(p)}}
+  if(!res.length){toast("Aucun combat reconnu dans ce fichier");return}
+  const known=athRecs().map(a=>a.name);
+  res.forEach(a=>{const hit=known.find(k=>k.toLowerCase()===a.athlete.toLowerCase()||k.toLowerCase().startsWith(a.athlete.toLowerCase()+" "));if(hit)a.athlete=hit;a.on=true;a.replace=known.includes(a.athlete)});
+  IMP=res;renderImport();openPanel("impPanel");
+}
+function renderImport(){
+  if(!IMP){$("impBody").innerHTML="";return}
+  $("impBody").innerHTML=IMP.map((a,i)=>{const nf=a.comps.reduce((s,c)=>s+c.fights.length,0),ne=a.comps.reduce((s,c)=>s+c.fights.reduce((t,f)=>t+f.ev.length,0),0),unk=a.comps.reduce((s,c)=>s+c.fights.reduce((t,f)=>t+(f.unk||0),0),0);
+    const exists=athRecs().some(r=>r.name===a.athlete);
+    return`<div class="impa"><label class="ck"><input type="checkbox" data-ion="${i}" ${a.on?"checked":""}> Importer l'onglet « ${esc(a.sheet)} »</label>
+    <div class="row"><div><label>Athlète</label><input data-iname="${i}" value="${esc(a.athlete)}" list="athList"></div></div>
+    <p class="note"><b>${a.comps.length}</b> compétitions · <b>${nf}</b> combats · <b>${ne}</b> actions${a.newTechs&&Object.keys(a.newTechs).length?` · <b>${Object.keys(a.newTechs).length}</b> nouvelle(s) technique(s) ajoutée(s) à la base : ${esc(Object.keys(a.newTechs).join(", "))}`:""}${unk?` · <span class="danger">${unk} technique${unk>1?"s":""} non reconnue${unk>1?"s":""} (classée${unk>1?"s":""} en « Autre »)</span>`:""}</p>
+    ${exists?`<label class="ck"><input type="checkbox" data-irep="${i}" ${a.replace?"checked":""}> Remplacer les combats déjà enregistrés pour ${esc(a.athlete)} (évite les doublons)</label>`:""}
+    <details><summary class="note">Voir le détail</summary>${a.comps.map(c=>`<p class="step">${esc(c.name)} · ${esc(c.cat)}${c.place?" · "+esc(PLACES[c.place]):""}</p>${c.fights.map(f=>`<div class="note">${f.res} · ${esc(f.opp||"?")} (${esc(f.country||"?")}) · ${esc(LAT[f.lat])} · ${f.ev.filter(e=>e.t!=="S").map(e=>`${e.s==="M"?"+":"−"}${TYPES[e.t]} ${esc(String(e.k).startsWith("new:")?e.k.slice(4):TK[e.k]?TK[e.k].l:"")} ${fmtT(e)}`).join(", ")||"sans score"}${f.ev.some(e=>e.t==="S")?` · ${f.ev.filter(e=>e.t==="S").length} shido(s)`:""}</div>`).join("")}`).join("")}
+    ${a.bad.length?`<p class="step danger">Lignes ignorées (${a.bad.length})</p>${a.bad.map(l=>`<div class="note">${esc(l)}</div>`).join("")}`:""}</details></div>`}).join("");
+}
+async function doImport(btn){
+  const sel=IMP.filter(a=>a.on&&a.athlete.trim());if(!sel.length){toast("Rien de sélectionné");return}
+  btn.disabled=true;
+  try{
+    const tmap={};for(const a of sel)for(const [lab,fam] of Object.entries(a.newTechs||{}))if(!(lab in tmap))tmap[lab]=await addTech(lab,fam);
+    for(const a of sel)for(const c of a.comps)for(const f of c.fights)for(const e of f.ev)if(String(e.k).startsWith("new:"))e.k=tmap[e.k.slice(4)]||(e.t==="S"||e.t==="H"?"sautre":"autre");
+    const batch=uid("b"),docs={athletes:[],events:[],comps:[],fights:[]},deleted={};const evMade={};let o=Date.now();
+    const evFor=c=>{const k=normName(c.name);let e=evMade[k]||(S.events||[]).find(x=>normName(x.name)===k);
+      if(!e){e={id:uid("e"),name:c.name,date:c.date||"",lieu:c.lieu||"",ord:o++};docs.events.push(e)}evMade[k]=e;return e};
+    for(const a of sel){const name=a.athlete.trim();
+      if(!(S.athletes||[]).some(x=>x.name===name)&&!docs.athletes.some(x=>x.name===name))docs.athletes.push({id:uid("a"),name,weight:"",lat:""});
+      if(a.replace){const old=S.comps.filter(c=>c.athlete===name),ids=new Set(old.map(c=>c.id));
+        (deleted.fights=deleted.fights||[]).push(...S.fights.filter(f=>ids.has(f.compId)));(deleted.comps=deleted.comps||[]).push(...old)}
+      for(const c of a.comps){const cid=uid("c"),ev=evFor(c);docs.comps.push({id:cid,athlete:name,evtId:ev.id,name:ev.name,date:ev.date||"",cat:c.cat,dur:c.dur||4,place:c.place||"",ord:o++});
+        for(const f of c.fights){const {unk,latGuess,...rest}=f;docs.fights.push(Object.assign(rest,{id:uid("f"),compId:cid,ord:o++}))}}
+    }
+    await runImport({batch,label:"Import Excel · "+sel.map(a=>a.athlete.trim()).join(", "),docs,deleted,progress:(n,t)=>{btn.textContent=`Import… ${Math.round(n/t*100)} %`}});
+    IMP=null;openPanel(null);F.ath=sel.length===1?sel[0].athlete.trim():"";F.cat="";F.comp="";renderAll();toast("Import terminé · annulable dans « Imports »");
+  }catch(e){toast("Import interrompu : "+(e&&e.code||"erreur")+" · « Imports » permet de revenir en arrière")}
+  btn.disabled=false;btn.textContent="Importer";
+}
+// ---------- imports réversibles ----------
+const COLS=["athletes","events","techs","comps","fights"];
+const importRecs=()=>(S.imports||[]).slice().sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")));
+async function runImport({batch,label,docs,deleted,progress}){
+  const counts={};for(const c of COLS)counts[c]=(docs[c]||[]).length;
+  const rec={id:batch,label,at:new Date().toISOString(),counts,deleted:deleted||{},undone:false};
+  await put("imports",rec,true);                       // la sauvegarde est écrite AVANT toute modification
+  const dels=Object.entries(deleted||{}).flatMap(([c,arr])=>arr.map(d=>[c,d.id]));
+  const total=dels.length+COLS.reduce((t,c)=>t+counts[c],0);let n=0;const tick=()=>progress&&progress(++n,total);
+  for(const [c,id] of dels){await del(c,id,true);tick()}
+  for(const c of COLS)for(const d of (docs[c]||[])){await put(c,Object.assign({},d,{batch}),true);tick()}
+  if(!db){setTechs(S.techs);saveLocal()}
+}
+async function undoImport(rec,progress){
+  const mine=COLS.flatMap(c=>(S[c]||[]).filter(d=>d.batch===rec.id).map(d=>[c,d.id]));
+  const back=Object.entries(rec.deleted||{}).flatMap(([c,arr])=>arr.map(d=>[c,d]));
+  const total=mine.length+back.length;let n=0;const tick=()=>progress&&progress(++n,total);
+  for(const [c,id] of mine){await del(c,id,true);tick()}
+  for(const [c,d] of back){await put(c,d,true);tick()}
+  const r=Object.assign({},rec,{undone:true,undoneAt:new Date().toISOString()});await put("imports",r,true);
+  if(!db){setTechs(S.techs);saveLocal()}
+}
+const fdt=x=>{try{return new Date(x).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}catch(e){return x||""}};
+function renderHist(){
+  const recs=importRecs();
+  $("histList").innerHTML=recs.length?recs.map(r=>{const c=r.counts||{},d=r.deleted||{},nd=Object.values(d).reduce((t,a)=>t+a.length,0);
+    return`<div class="imprec ${r.undone?"off":""}"><div><b>${esc(r.label||r.id)}</b><div class="note">${esc(fdt(r.at))} · ${c.fights||0} combats, ${c.comps||0} participations, ${c.athletes||0} athlètes ajoutés${nd?` · ${nd} éléments remplacés (sauvegardés)`:""}${r.undone?` · <b>annulé</b> le ${esc(fdt(r.undoneAt))}`:""}</div></div>
+    <div>${r.undone?"":`<button class="danger" data-undo="${esc(r.id)}">Annuler cet import</button>`}</div></div>`}).join(""):'<p class="note">Aucun import pour l\'instant.</p>';
+}
+$("hHist").addEventListener("click",()=>{renderHist();openPanel("histPanel")});
+$("histList").addEventListener("click",async e=>{const b=e.target.closest("[data-undo]");if(!b)return;const rec=importRecs().find(r=>r.id===b.dataset.undo);if(!rec)return;
+  if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer l'annulation ?";setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent="Annuler cet import"}},4000);return}
+  b.disabled=true;try{await undoImport(rec,(n,t)=>{b.textContent=`Annulation… ${Math.round(n/t*100)} %`});F.ath="";F.cat="";F.comp="";renderAll();renderHist();toast("Import annulé : la base est revenue à l'état d'avant")}
+  catch(x){toast("Annulation interrompue ("+(x&&x.code||"erreur")+") : relance-la, elle reprendra où elle s'est arrêtée");b.disabled=false;b.textContent="Annuler cet import"}});
+// ---------- import préparé (Word « Détail des combats ») ----------
+const PREP_URL="imports/word-20261211.json";let PREP=null;
+async function loadPrep(){if(GH_MODE)return;try{const r=await fetch(PREP_URL);if(r.ok){PREP=await r.json();renderPrep()}}catch(e){}}
+function renderPrep(){
+  const box=$("prepCard");if(!PREP){box.classList.add("hide");return}
+  const rec=(S.imports||[]).find(r=>r.id===PREP.batch);if(rec&&!rec.undone){box.classList.add("hide");return}
+  const cur=COLS.reduce((t,c)=>t+(S[c]||[]).filter(d=>d.batch!==PREP.batch).length,0),s=PREP.summary||{};
+  const ready=mode==="local"||(S._loaded===true);
+  box.classList.remove("hide");
+  box.innerHTML=`<h2>Import prêt : ${esc(PREP.label)}</h2>
+   <p class="sub">${s.events} compétitions · ${s.athletes} athlètes · ${s.comps} participations · ${s.fights} combats, lus dans ton document Word. ${cur?`Les ${cur} éléments actuellement en base seront mis de côté (sauvegarde) et restaurables avec « Annuler cet import ».`:"La base est vide."}</p>
+   <details><summary class="note">Points à vérifier après import (${(PREP.review||[]).length+(PREP.placeLog||[]).length})</summary>
+    ${(PREP.review||[]).map(r=>`<div class="note">• ${esc(r.kind)}${r.ev?` — <i>${esc(r.ev)}</i>`:""} : ${esc(r.line)}</div>`).join("")}
+    ${(PREP.placeLog||[]).map(l=>`<div class="note">• ${esc(l)}</div>`).join("")}</details>
+   <div class="prepgo"><button class="primary" id="prepGo" ${ready?"":"disabled"}>${ready?(rec?"Réimporter":"Importer maintenant"):"Chargement de la base…"}</button></div>`;
+}
+$("prepCard").addEventListener("click",async e=>{const b=e.target.closest("#prepGo");if(!b||!PREP)return;b.disabled=true;
+  const deleted={};for(const c of COLS){const arr=(S[c]||[]).filter(d=>d.batch!==PREP.batch);if(arr.length)deleted[c]=JSON.parse(JSON.stringify(arr))}
+  try{await runImport({batch:PREP.batch,label:PREP.label,docs:PREP.docs,deleted,progress:(n,t)=>{b.textContent=`Import… ${Math.round(n/t*100)} %`}});
+    F={ath:"",cat:"",comp:""};renderAll();toast("Import terminé · annulable dans « Imports »")}
+  catch(x){toast("Import interrompu ("+(x&&x.code||"erreur")+") : « Imports » → Annuler remet la base à l'état d'avant");b.disabled=false;b.textContent="Reprendre l'import"}});
+
+// ---------- persistence ----------
+function saveLocal(){if(GH_MODE==="admin"){adminSaveDraft();return}if(GH_MODE)return;if(mode!=="local")return;try{localStorage.setItem("jstat-data",JSON.stringify(S))}catch(e){}}
+async function put(col,obj,silent){const o=JSON.parse(JSON.stringify(obj));delete o.id;
+  if(db){try{await db.collection(col).doc(obj.id).set(o)}catch(e){toast(e&&e.code==="quota_exceeded"?"Base pleine : supprime d'anciens combats.":"Enregistrement refusé ("+(e&&e.code||"erreur")+")");throw e}}
+  else{const arr=S[col]=S[col]||[];const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);if(!silent){saveLocal();renderAll()}}}
+async function del(col,id,silent){if(db){await db.collection(col).doc(id).delete()}else{S[col]=(S[col]||[]).filter(x=>x.id!==id);if(!silent){saveLocal();renderAll()}}}
+function renderAll(){renderPrep();if(!$("histPanel").classList.contains("hide"))renderHist();renderFilters();renderKpis();if(view==="stats")renderStats();if(view==="combats")renderCombats();renderCompSelect()}
+function show(v){view=["stats","saisie","combats"].includes(v)?v:"stats";["stats","saisie","combats"].forEach(x=>{$("v-"+x).classList.toggle("hide",x!==view);$("t-"+x).classList.toggle("on",x===view)});
+  if(view==="stats")renderStats();if(view==="combats")renderCombats();if(view==="saisie"){renderCompSelect();renderBuilder();renderDraft()}}
+// ---------- events ----------
+["fAth","fCat","fComp"].forEach(id=>$(id).addEventListener("change",e=>{const k={fAth:"ath",fCat:"cat",fComp:"comp"}[id];F[k]=e.target.value;if(k==="ath"){F.cat="";F.comp="";draft.compId=""}if(k==="cat")F.comp="";try{localStorage.setItem("jstat-filters",JSON.stringify(F))}catch(x){}renderAll()}));
+window.addEventListener("hashchange",()=>show(location.hash.slice(1)));
+$("sComp").addEventListener("change",e=>{const v=e.target.value;ncOpen=v==="__new";$("newComp").classList.toggle("hide",!ncOpen);if(!ncOpen){draft.compId=v;renderDraft()}});
+$("ncEvt").addEventListener("change",e=>{ncEvtTouched=true;$("ncNew").classList.toggle("hide",e.target.value!=="__new")});
+$("ncSave").addEventListener("click",async()=>{const ath=$("ncAth").value.trim();if(!ath){toast("Renseigne l'athlète");return}
+  let ev=$("ncEvt").value==="__new"?null:evtOf($("ncEvt").value);
+  try{
+    if(!ev){const name=$("ncName").value.trim();if(!name){toast("Donne un nom à la compétition");return}
+      ev=(S.events||[]).find(x=>normName(x.name)===normName(name))||null;
+      if(!ev){ev={id:uid("e"),name,date:$("ncDate").value,lieu:$("ncLieu").value.trim(),ord:Date.now()};await put("events",ev,true)}}
+    const dup=S.comps.find(c=>c.athlete===ath&&c.evtId===ev.id&&c.cat===$("ncCat").value);
+    if(dup){draft.compId=dup.id;ncOpen=false;ncEvtTouched=false;$("newComp").classList.add("hide");F.ath=ath;renderAll();renderDraft();toast("Déjà inscrit : compétition sélectionnée");return}
+    if(!athletes().includes(ath))await put("athletes",{id:uid("a"),name:ath,weight:"",lat:""},true);
+    const c={id:uid("c"),athlete:ath,evtId:ev.id,name:ev.name,date:ev.date||"",cat:$("ncCat").value,dur:+$("ncDur").value,place:$("ncPlace").value,ord:Date.now()};
+    draft.compId=c.id;F.ath=ath;["ncName","ncDate","ncLieu"].forEach(i=>$(i).value="");ncOpen=false;ncEvtTouched=false;$("newComp").classList.add("hide");await put("comps",c,true);saveLocal();renderAll();renderDraft();toast("Athlète inscrit à "+ev.name)
+  }catch(x){}});
+document.querySelectorAll(".side [data-s]").forEach(b=>b.addEventListener("click",()=>{B.s=b.dataset.s;renderBuilder()}));
+$("bType").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(!t)return;const was=B.t==="S"||B.t==="H";B.t=t.dataset.t;const is=B.t==="S"||B.t==="H";if(was!==is)B.k="";renderBuilder()});
+$("bFams").addEventListener("click",e=>{const t=e.target.closest("[data-f]");if(t){B.fam=t.dataset.f;$("newTech").classList.add("hide");renderBuilder()}});
+$("bTech").addEventListener("click",e=>{
+  if(e.target.closest("#bOther")){const isSan=B.t==="S"||B.t==="H";
+    $("ntFam").innerHTML=Object.entries(FAM).filter(([k])=>isSan?k==="san":k!=="san").map(([k,v])=>`<option value="${k}" ${k===(isSan?"san":B.fam)?"selected":""}>${v}</option>`).join("");
+    $("newTech").classList.remove("hide");$("ntName").value="";$("ntName").focus();return}
+  const t=e.target.closest("[data-k]");if(t){B.k=t.dataset.k;renderBuilder();$("bTime").focus()}});
+const normName=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+async function addTech(label,fam){
+  label=String(label||"").replace(/\s+/g," ").trim();if(!label)return null;
+  const hit=TECH.find(t=>normName(t[1])===normName(label));if(hit)return hit[0];
+  const id="x"+uid("t");await put("techs",{id,l:label,f:FAM[fam]?fam:"aut",ord:Date.now()},true);
+  if(!db){setTechs(S.techs);saveLocal()}else{S.techs=(S.techs||[]).concat([{id,l:label,f:fam}]);setTechs(S.techs)}
+  return id}
+$("ntAdd").addEventListener("click",async()=>{const name=$("ntName").value.trim();if(!name){toast("Donne un nom à la technique");return}
+  const b=$("ntAdd");b.disabled=true;
+  try{const k=await addTech(name,$("ntFam").value);if(k){const f=TK[k].f;if(f!=="san")B.fam=f;B.k=k;$("newTech").classList.add("hide");renderBuilder();toast("Technique ajoutée : "+TK[k].l);$("bTime").focus()}}catch(x){}
+  b.disabled=false});
+$("ntName").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("ntAdd").click()}});
+$("ntCancel").addEventListener("click",()=>$("newTech").classList.add("hide"));
+$("bGs").addEventListener("click",()=>{B.gs=!B.gs;renderBuilder()});
+$("bTime").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("bAdd").click()}});
+$("bAdd").addEventListener("click",()=>{
+  if(!B.t){toast("Choisis le type de score");return}
+  const tm=parseT($("bTime").value);if(Number.isNaN(tm)){toast("Temps invalide (ex. 346 pour 3:46)");return}
+  const D=effDur();if(tm!=null&&!B.gs&&tm>D*60){toast(`Plus de ${D}:00 sur un combat de ${D} min : active Golden score`);return}
+  draft.ev.push({s:B.s,t:B.t,k:B.k||(B.t==="S"||B.t==="H"?"sautre":"autre"),tm,gs:B.gs});
+  B.t="";B.k="";$("bTime").value="";renderBuilder();renderTimeline()});
+$("tl").addEventListener("click",e=>{const t=e.target.closest("[data-del]");if(t){draft.ev.splice(+t.dataset.del,1);renderTimeline()}});
+$("dLat").addEventListener("click",e=>{const t=e.target.closest("[data-l]");if(t){draft.lat=t.dataset.l;renderDraft()}});
+$("dDur").addEventListener("click",e=>{const t=e.target.closest("[data-d]");if(t){draft.dur=+t.dataset.d===compDur(draft.compId)?null:+t.dataset.d;renderDraft()}});
+document.querySelectorAll("#dRes button").forEach(b=>b.addEventListener("click",()=>{draft.res=draft.res===b.dataset.r?"":b.dataset.r;renderTimeline()}));
+[["dN","n"],["dRound","round"],["dOpp","opp"],["dCty","country"],["dNote","note"]].forEach(([id,k])=>$(id).addEventListener("input",e=>{draft[k]=k==="country"?e.target.value.toUpperCase():e.target.value}));
+$("dReset").addEventListener("click",()=>{newDraft();B={s:"M",t:"",k:"",fam:"avt",gs:false};renderBuilder();renderDraft()});
+$("dSave").addEventListener("click",async()=>{
+  if(!draft.compId||!compOf(draft.compId)){toast("Choisis ou crée la compétition");return}
+  const res=draft.res||suggest(draft);if(!res){toast("Indique victoire ou défaite");return}
+  const old=draft.id&&S.fights.find(f=>f.id===draft.id);
+  const f=Object.assign({},draft,{id:draft.id||uid("f"),res,ord:old?old.ord:Date.now()});
+  const btn=$("dSave");btn.disabled=true;
+  try{await put("fights",f);toast(draft.id?"Combat mis à jour":"Combat enregistré");const c=draft.compId;const nn=+draft.n;newDraft(c);if(nn&&!old)draft.n="";renderDraft();renderKpis()}catch(e){}
+  btn.disabled=false});
+$("v-combats").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="csv"){try{await navigator.clipboard.writeText(csv());toast("CSV copié : colle-le dans Excel")}catch(x){toast("Copie refusée par le navigateur")}return}
+  if(b.dataset.edit){const f=S.fights.find(x=>x.id===b.dataset.edit);if(f){draft=JSON.parse(JSON.stringify(f));draft.ev=draft.ev||[];location.hash="saisie"}return}
+  if(b.dataset.addto){newDraft(b.dataset.addto);location.hash="saisie";return}
+  const id=b.dataset.delf||b.dataset.delc;if(!id)return;
+  if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=b.dataset.delf?"Suppr.":"Supprimer la compétition"}},3000);return}
+  try{await del(b.dataset.delf?"fights":"comps",id);toast("Supprimé")}catch(x){toast("Suppression refusée")}});
+$("v-combats").addEventListener("change",async e=>{const d=e.target.dataset,id=d.place||d.cdur;if(!id)return;const c=compOf(id);if(!c)return;
+  const ch=d.place?{place:e.target.value}:{dur:+e.target.value};
+  try{await put("comps",Object.assign({},c,ch));toast(d.place?"Classement enregistré":"Durée enregistrée")}catch(x){}});
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>{IMP=null;openPanel(null)}));
+$("hAth").addEventListener("click",()=>{renderAthPanel();openPanel("athPanel");$("naName").focus()});
+$("hImp").addEventListener("click",()=>$("impFile").click());
+$("impFile").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)readImport(f)});
+$("naAdd").addEventListener("click",async()=>{const name=$("naName").value.trim();if(!name){toast("Le nom est obligatoire");return}if(athletes().includes(name)){toast("Ce nom existe déjà");return}
+  await saveAth({name,weight:$("naWeight").value.trim(),lat:$("naLat").value},null);F.ath=name;F.cat="";F.comp="";draft.compId="";$("naName").value="";$("naWeight").value="";renderAll();renderAthPanel()});
+$("athList2").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const i=+(b.dataset.asave??b.dataset.adel);const rec=athRecs()[i];if(!rec)return;
+  if(b.dataset.asave!=null){const row=b.closest(".athrow");const v=k=>row.querySelector(`[data-af="${k}"]`).value;await saveAth({name:v("name"),weight:v("weight"),lat:v("lat")},rec)}
+  else if(rec.id){if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}await del("athletes",rec.id);renderAthPanel();toast("Athlète supprimé")}});
+$("impBody").addEventListener("change",e=>{const d=e.target.dataset;if(d.ion!=null)IMP[+d.ion].on=e.target.checked;if(d.irep!=null)IMP[+d.irep].replace=e.target.checked;
+  if(d.iname!=null){IMP[+d.iname].athlete=e.target.value;IMP[+d.iname].replace=athRecs().some(r=>r.name===e.target.value.trim());renderImport()}});
+$("impGo").addEventListener("click",e=>doImport(e.currentTarget));
+// ================== Version GitHub : espace athlète (code) et espace administrateur (mot de passe) ==================
+// Tout ce qui est publié dans le dépôt est chiffré (AES-GCM, clé dérivée par PBKDF2) : sans le code d'un athlète,
+// son fichier est illisible ; sans le mot de passe administrateur, la base complète l'est aussi.
+const GH_MODE=document.body.dataset.mode||"";            // "athlete" | "admin" | "" (page d'origine)
+const GH_REPO={owner:"teamtahitijudo",repo:"statistic",branch:"main"};
+const GH_SALT="teamtahitijudo/statistic · v1";            // sel public commun aux codes athlètes
+const GH_ITER_CODE=310000,GH_ITER_ADMIN=600000;
+const CODE_ABC="ABCDEFGHJKMNPQRSTUVWXYZ23456789";       // sans 0/O, 1/I/L
+const te=new TextEncoder(),td=new TextDecoder();
+const b64=u8=>{let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const hex=u8=>[...u8].map(x=>x.toString(16).padStart(2,"0")).join("");
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const normCode=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1");
+function newCode(){const r=rnd(8);let s="";for(const x of r)s+=CODE_ABC[x%CODE_ABC.length];return s.slice(0,4)+"-"+s.slice(4)}
+async function pbkdf2(secret,salt,iter,bits){const k=await crypto.subtle.importKey("raw",te.encode(secret),"PBKDF2",false,["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:typeof salt==="string"?te.encode(salt):salt,iterations:iter},k,bits))}
+const aesKey=raw=>crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"]);
+async function seal(key,obj){const iv=rnd(12);const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,te.encode(JSON.stringify(obj))));return{iv:b64(iv),ct:b64(ct)}}
+async function unseal(key,box){const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(box.iv)},key,unb64(box.ct));return JSON.parse(td.decode(pt))}
+// code athlète -> {clé, nom de fichier}
+async function codeKeys(code){const bits=await pbkdf2(normCode(code),GH_SALT,GH_ITER_CODE,384);return{key:await aesKey(bits.slice(0,32)),file:"data/a/"+hex(bits.slice(32,48))+".json"}}
+async function adminKey(pass,salt,iter){return aesKey(await pbkdf2(pass,salt,iter||GH_ITER_ADMIN,256))}
+const fetchJSON=async u=>{const r=await fetch(u+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw Object.assign(new Error("http "+r.status),{status:r.status});return r.json()};
+
+// ---------- écran de connexion commun ----------
+function ghLogin({title,sub,label,type,btn,onSubmit,extra}){
+  const box=document.createElement("div");box.id="ghLogin";box.className="ghlogin";
+  box.innerHTML=`<form class="card" autocomplete="off"><h1>${esc(title)}</h1><p class="sub">${sub}</p>
+    <label for="ghIn">${esc(label)}</label><input id="ghIn" type="${type}" ${type==="text"?'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH"':""} required>
+    <p class="ghErr" id="ghErr" role="alert"></p><button class="primary" id="ghGo" type="submit">${esc(btn)}</button>${extra||""}</form>`;
+  document.body.appendChild(box);document.body.classList.add("locked");setTimeout(()=>$("ghIn").focus(),50);
+  box.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();const b=$("ghGo"),v=$("ghIn").value;if(!v.trim())return;
+    b.disabled=true;const t=b.textContent;b.textContent="Ouverture…";$("ghErr").textContent="";
+    try{await onSubmit(v);box.remove();document.body.classList.remove("locked")}catch(x){$("ghErr").textContent=x&&x.message||"Erreur";b.disabled=false;b.textContent=t;$("ghIn").select()}});
+}
+
+// ================== ESPACE ATHLÈTE ==================
+let TEAM_PRE=null;
+async function athleteBoot(){
+  document.body.classList.add("ro");mode="local";
+  const open=async code=>{
+    if(normCode(code).length<8)throw new Error("Le code fait 8 caractères (ex. ABCD-EFGH).");
+    const {key,file}=await codeKeys(code);let box;
+    try{box=await fetchJSON(file)}catch(x){throw new Error(x.status===404?"Code inconnu. Vérifie-le ou demande-le à ton entraîneur.":"Connexion impossible, réessaie dans un instant.")}
+    let B;try{B=await unseal(key,box)}catch(x){throw new Error("Code inconnu. Vérifie-le ou demande-le à ton entraîneur.")}
+    S={athletes:[B.ath],events:B.events||[],techs:B.techs||[],comps:B.comps||[],fights:B.fights||[],imports:[]};setTechs(S.techs);
+    REF=B.ref||null;TEAM_PRE=B.team||null;F={ath:B.ath.name,cat:"",comp:""};
+    try{sessionStorage.setItem("jstat-code",code)}catch(e){}
+    $("ghWho").innerHTML=`<b>${esc(B.ath.name)}</b> · données du ${esc(fdt(B.updated))} <button class="hb" id="ghOut">Se déconnecter</button>`;
+    $("ghOut").onclick=()=>{try{sessionStorage.removeItem("jstat-code")}catch(e){}location.reload()};
+    show("stats");renderAll();
+  };
+  let saved=null;try{saved=sessionStorage.getItem("jstat-code")}catch(e){}
+  if(saved){try{await open(saved);return}catch(e){}}
+  ghLogin({title:"Mes statistiques de combat",sub:"Entre le code personnel donné par ton entraîneur. Tu verras uniquement tes combats, comparés à la moyenne de l'équipe.",label:"Code athlète",type:"text",btn:"Voir mes stats",onSubmit:open,
+    extra:`<p class="note" style="margin-top:14px">Équipe de Polynésie de judo · <a href="admin.html">Espace entraîneur</a></p>`});
+}
+
+// ================== ESPACE ADMINISTRATEUR ==================
+const AD={key:null,salt:null,iter:GH_ITER_ADMIN,serverUpdated:"",dirty:false,pass:null,mustChange:false};
+const DRAFT_KEY="jstat-admin-draft",TOKEN_KEY="jstat-admin-token";
+function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports},ref:REF||null,mustChange:!!AD.mustChange}}
+async function adminSaveDraft(){if(!AD.key)return;AD.dirty=true;ghBadge();
+  try{const st=adminState();st.basedOn=AD.serverUpdated;const box=await seal(AD.key,st);localStorage.setItem(DRAFT_KEY,JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...box}))}catch(e){toast("Brouillon non enregistré sur cet appareil")}}
+function ghBadge(){const b=$("ghPub");if(b){b.classList.toggle("primary",AD.dirty);b.textContent=AD.dirty?"Publier les modifications":"Publier"}}
+function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[]};setTechs(S.techs);REF=st.ref||null}
+function ensureCodes(){const names=athletes();let n=0;
+  for(const name of names){let a=(S.athletes||[]).find(x=>x.name===name);if(!a){a={id:uid("a"),name};S.athletes.push(a)}if(!a.code){a.code=newCode();n++}}
+  const used=new Set();for(const a of S.athletes){while(used.has(normCode(a.code)))a.code=newCode();used.add(normCode(a.code))}
+  return n}
+async function adminBoot(){
+  mode="local";
+  const open=async pass=>{
+    let box=null;try{box=await fetchJSON("data/admin.enc")}catch(x){if(x.status!==404)throw new Error("Lecture de data/admin.enc impossible ("+(x.message||"réseau")+")")}
+    if(!box)throw new Error("Aucune base publiée (data/admin.enc manquant).");
+    const salt=unb64(box.salt),iter=box.iter||GH_ITER_ADMIN,key=await adminKey(pass,salt,iter);let st;
+    try{st=await unseal(key,box)}catch(x){throw new Error("Mot de passe incorrect.")}
+    Object.assign(AD,{key,salt,iter,serverUpdated:st.updated||"",pass,mustChange:!!st.mustChange});loadState(st);
+    // brouillon local plus récent que la version publiée ?
+    try{const dr=JSON.parse(localStorage.getItem(DRAFT_KEY)||"null");
+      if(dr){const k2=await adminKey(pass,unb64(dr.salt),dr.iter);const d=await unseal(k2,dr);
+        if(d.basedOn===AD.serverUpdated&&d.updated>AD.serverUpdated){loadState(d);AD.dirty=true}
+        else if(d.updated>AD.serverUpdated){loadState(d);AD.dirty=true;toast("Attention : la version publiée a changé depuis ton brouillon. Ton brouillon est affiché.")}
+        else localStorage.removeItem(DRAFT_KEY)}}catch(e){}
+    if(st.mustChange)setTimeout(()=>{openCodes();toast("Change le mot de passe provisoire (en bas du panneau)")},300);
+    if(ensureCodes())await adminSaveDraft();
+    F={ath:"",cat:"",comp:""};ghBadge();show("stats");renderAll();
+  };
+  ghLogin({title:"Espace entraîneur",sub:"Mot de passe administrateur. La base est déchiffrée dans ce navigateur uniquement.",label:"Mot de passe",type:"password",btn:"Ouvrir",onSubmit:open,
+    extra:`<p class="note" style="margin-top:14px"><a href="./">Espace athlète</a></p>`});
+}
+
+// ---------- génération des fichiers publiés ----------
+async function buildFiles(progress){
+  ensureCodes();
+  const savedF=F,files={},all=athletes();
+  const cats=["",...new Set(S.comps.map(c=>c.cat))];
+  const team={};for(const c of cats){F={ath:"",cat:c,comp:""};const t=teamIndicators();if(t)team[c]=t}
+  F=savedF;
+  const updated=new Date().toISOString();let i=0;
+  for(const name of all){const a=S.athletes.find(x=>x.name===name);
+    const comps=S.comps.filter(c=>c.athlete===name),ids=new Set(comps.map(c=>c.id)),evIds=new Set(comps.map(c=>c.evtId));
+    const B={v:1,updated,ath:{name:a.name,weight:a.weight||"",lat:a.lat||"",sex:a.sex||""},
+      events:(S.events||[]).filter(e=>evIds.has(e.id)).map(({batch,...e})=>e),techs:S.techs||[],
+      comps:comps.map(({batch,...c})=>c),fights:S.fights.filter(f=>ids.has(f.compId)).map(({batch,...f})=>f),
+      team:Object.fromEntries(Object.entries(team).filter(([c])=>!c||comps.some(x=>x.cat===c))),ref:REF||null};
+    const {key,file}=await codeKeys(a.code);files[file]=JSON.stringify(await seal(key,B));progress&&progress(++i,all.length)}
+  const st=adminState();st.updated=updated;
+  files["data/admin.enc"]=JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...await seal(AD.key,st)});
+  return{files,updated};
+}
+
+// ---------- publication par l'API GitHub (un seul commit) ----------
+async function gh(path,opt={}){const tok=await getToken();if(!tok)throw new Error("Jeton GitHub manquant");
+  const r=await fetch("https://api.github.com/repos/"+GH_REPO.owner+"/"+GH_REPO.repo+path,{...opt,headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(opt.body?{"Content-Type":"application/json"}:{})}});
+  if(!r.ok){let m="";try{m=(await r.json()).message}catch(e){}throw new Error("GitHub "+r.status+(m?" : "+m:"")+(r.status===401?" (jeton invalide ou expiré)":r.status===403||r.status===404?" (le jeton doit avoir l'accès « Contents : Read and write » sur teamtahitijudo/statistic)":""))}
+  return r.status===204?null:r.json()}
+async function getToken(){try{const t=JSON.parse(localStorage.getItem(TOKEN_KEY)||"null");if(!t||!AD.key)return null;return await unseal(AD.key,t)}catch(e){return null}}
+async function setToken(tok){if(!tok){localStorage.removeItem(TOKEN_KEY);return}localStorage.setItem(TOKEN_KEY,JSON.stringify(await seal(AD.key,tok.trim())))}
+async function publish(btn){
+  if(!await getToken()){openCodes();toast("Ajoute d'abord ton jeton GitHub (panneau « Codes & réglages »)");$("tkIn")&&$("tkIn").focus();return}
+  btn.disabled=true;const say=t=>btn.textContent=t;
+  try{
+    say("Chiffrement…");const {files,updated}=await buildFiles((n,t)=>say(`Chiffrement ${n}/${t}…`));
+    say("Envoi…");const ref=await gh(`/git/ref/heads/${GH_REPO.branch}`);const base=await gh(`/git/commits/${ref.object.sha}`);
+    const tree=await gh(`/git/trees/${base.tree.sha}?recursive=1`);
+    const entries=[];let n=0;const list=Object.entries(files);
+    for(const [path,content] of list){const blob=await gh("/git/blobs",{method:"POST",body:JSON.stringify({content:b64(te.encode(content)),encoding:"base64"})});
+      entries.push({path,mode:"100644",type:"blob",sha:blob.sha});say(`Envoi ${++n}/${list.length}…`)}
+    for(const t of tree.tree||[])if(t.type==="blob"&&/^data\/a\/.+\.json$/.test(t.path)&&!files[t.path])entries.push({path:t.path,mode:"100644",type:"blob",sha:null}); // anciens codes
+    const nt=await gh("/git/trees",{method:"POST",body:JSON.stringify({base_tree:base.tree.sha,tree:entries})});
+    const cm=await gh("/git/commits",{method:"POST",body:JSON.stringify({message:"Mise à jour des statistiques ("+new Date().toLocaleDateString("fr-FR")+")",tree:nt.sha,parents:[ref.object.sha]})});
+    await gh(`/git/refs/heads/${GH_REPO.branch}`,{method:"PATCH",body:JSON.stringify({sha:cm.sha})});
+    AD.serverUpdated=updated;AD.dirty=false;localStorage.removeItem(DRAFT_KEY);ghBadge();
+    toast("Publié : les athlètes verront la mise à jour d'ici 1 à 2 minutes");
+  }catch(x){toast("Publication impossible : "+(x.message||x));ghBadge()}
+  btn.disabled=false;ghBadge();
+}
+
+// ---------- panneau Codes & réglages ----------
+function openCodes(){renderCodes();openPanel("codesPanel")}
+function renderCodes(){
+  ensureCodes();const all=athletes().map(n=>S.athletes.find(a=>a.name===n));
+  const nb=n=>S.fights.filter(f=>{const c=S.comps.find(x=>x.id===f.compId);return c&&c.athlete===n}).length;
+  $("codesList").innerHTML=`<table><thead><tr><th>Athlète</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody>${all.map(a=>`<tr><td>${esc(a.name)}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
+  getToken().then(t=>{$("tkState").textContent=t?"Jeton enregistré sur cet appareil (chiffré).":"Aucun jeton sur cet appareil."});
+}
+async function copyTxt(t){try{await navigator.clipboard.writeText(t);toast("Copié")}catch(e){prompt("Copie ce texte :",t)}}
+function codesUI(){
+  const head=document.querySelector("header .top > div");
+  head.insertAdjacentHTML("beforeend",`<button class="hb" id="hWord">Importer Word</button><input type="file" id="wordFile" accept=".docx" class="hide"><button class="hb" id="hCodes">Codes & réglages</button><button class="hb" id="ghPub">Publier</button>`);
+  $("ghWho").innerHTML=`<b>Administrateur</b> · <a href="./" target="_blank">voir l'espace athlète</a> <button class="hb" id="ghOut">Se déconnecter</button>`;
+  $("ghOut").onclick=()=>location.reload();
+  $("hCodes").onclick=openCodes;$("ghPub").onclick=e=>publish(e.currentTarget);
+  $("hWord").onclick=()=>$("wordFile").click();
+  $("wordFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;toast("Lecture du document Word…");
+    try{const r=await wordImportDocx(f);PREP={batch:uid("w"),label:"Word · "+f.name.replace(/\.docx$/i,""),summary:r.summary,docs:r.docs,review:r.review,placeLog:r.placeLog};renderPrep();$("prepCard").scrollIntoView({behavior:"smooth"})}
+    catch(x){toast("Lecture impossible : "+(x.message||x))}};
+  $("codesList").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const a=S.athletes.find(x=>x.id===(b.dataset.ccopy||b.dataset.cnew));if(!a)return;
+    if(b.dataset.ccopy)return copyTxt(a.name+" : "+a.code);
+    if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}
+    a.code=newCode();await adminSaveDraft();renderCodes();toast("Nouveau code : l'ancien ne marchera plus après publication")});
+  $("cAll").onclick=()=>copyTxt(athletes().map(n=>{const a=S.athletes.find(x=>x.name===n);return a.name+"\t"+a.code}).join("\n"));
+  $("cXls").onclick=async()=>{await loadLib(LIB_XLSX);const rows=[["Athlète","Code","Adresse"]].concat(athletes().map(n=>{const a=S.athletes.find(x=>x.name===n);return[a.name,a.code,location.href.replace(/admin\.html.*$/,"")]}));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),"Codes");saveFile("codes_athletes.xlsx",XLSX.write(wb,{bookType:"xlsx",type:"array"}))};
+  $("tkSave").onclick=async()=>{const v=$("tkIn").value.trim();if(!v){toast("Colle le jeton d'abord");return}await setToken(v);$("tkIn").value="";renderCodes();toast("Jeton enregistré (chiffré) sur cet appareil")};
+  $("tkDel").onclick=async()=>{await setToken(null);renderCodes();toast("Jeton effacé de cet appareil")};
+  $("pwSave").onclick=async()=>{const a=$("pw1").value,b=$("pw2").value;if(a.length<10){toast("10 caractères minimum");return}if(a!==b){toast("Les deux mots de passe diffèrent");return}
+    const tok=await getToken();AD.salt=rnd(16);AD.iter=GH_ITER_ADMIN;AD.key=await adminKey(a,AD.salt,AD.iter);AD.pass=a;AD.mustChange=false;if(tok)await setToken(tok);
+    $("pw1").value=$("pw2").value="";await adminSaveDraft();toast("Mot de passe changé : clique « Publier » pour l'appliquer en ligne")};
+}
+
+/* Lecture du document Word « Détail des combats » (format décrit dans sa légende, pages 1 à 6).
+   Fonctionne dans le navigateur de l'administrateur : rien n'est envoyé ailleurs.
+   Utilise les fonctions de app.js : parseEvent, suggest, normName, loadLib. */
+const LIB_ZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+// ---------- 1. docx -> lignes (paragraphes, couleur, gras) + tableaux ----------
+async function docxLines(file) {
+  await loadLib(LIB_ZIP);
+  const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+  const xml = await zip.file("word/document.xml").async("string");
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const body = doc.getElementsByTagNameNS(W_NS, "body")[0];
+  const lines = [], tables = [];
+  let p = -1;
+  const att = (el, n) => el && (el.getAttributeNS(W_NS, n) || el.getAttribute("w:" + n));
+  const kid = (el, n) => el && [...el.children].find(c => c.localName === n);
+  function paraText(el) {
+    let t = "";
+    const walk = n => { for (const c of n.children) { const ln = c.localName;
+      if (ln === "t") t += c.textContent; else if (ln === "tab") t += "\t"; else if (ln === "br" || ln === "cr") t += "\n";
+      else if (ln === "delText" || ln === "instrText" || ln === "pPr" || ln === "rPr") continue; else walk(c); } };
+    walk(el); return t;
+  }
+  function paraFmt(el) {
+    let color = "", bold = false;
+    for (const r of el.getElementsByTagNameNS(W_NS, "r")) {
+      const txt = [...r.getElementsByTagNameNS(W_NS, "t")].map(x => x.textContent).join("");
+      if (!txt.trim()) continue;
+      const rpr = kid(r, "rPr");
+      if (!color) { const c = kid(rpr, "color"); if (c) color = (att(c, "val") || "").toUpperCase(); if (!color) color = "-"; }
+      const b = kid(rpr, "b"); if (b && !/^(0|false)$/i.test(att(b, "val") || "")) bold = true;
+    }
+    return { color: color === "-" ? "" : color, bold };
+  }
+  const visit = el => { for (const c of el.children) {
+    if (c.localName === "p") { p++; const { color, bold } = paraFmt(c); const tag = (/^(EE0000|FF0000|C00000)$/.test(color) ? "R" : color === "0070C0" ? "B" : "") + (bold ? "*" : "");
+      for (const t of paraText(c).split("\n")) if (t.trim()) lines.push({ p, tag, t: t.trim() }); }
+    else if (c.localName === "tbl") { const rows = [...c.children].filter(x => x.localName === "tr").map(tr => [...tr.children].filter(x => x.localName === "tc").map(tc => [...tc.children].filter(x => x.localName === "p").map(paraText).join("\n")));
+      tables.push({ after_para: p, head: rows[0] || [], body: rows[1] || [] }); }
+    else if (c.localName === "sdt") { const sc = kid(c, "sdtContent"); if (sc) visit(sc); } } };
+  visit(body);
+  return { lines, tables };
+}
+
+// ---------- 2. lecture des combats ----------
+const W_EVDEF = [[/^POULES DE SELECTION/, "Poules de sélection JP 2027"], [/^OCEANIA OPEN TAHITI 2026/, "Oceania Open Tahiti 2026"],
+  [/SENIOR 2EME DIVISION 2026/, "Championnat de France seniors 2D 2026"], [/SENIOR 3EME DIVISION 2026/, "Championnat de France seniors 3D 2026"],
+  [/CADETS 2EME & 3EME DIVISION 2026/, "Championnat de France cadets 2D-3D 2026"], [/^CHAMPIONNAT D'OCEANIE CADETS JUNIORS SENIORS 2026/, "Championnat d'Océanie 2026"],
+  [/^TOURNOI EDMONTON$/, "Tournoi d'Edmonton 2026"], [/^TOURNOI VANCOUVER$/, "Tournoi de Vancouver 2026"]];
+const MONTHS = { janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12 };
+function wordToData(lines, tables) {
+  const clean = s => String(s).replace(/ /g, " ").replace(/[’‘`´]/g, "'").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+  const nn = s => normName(s);
+  const title = s => s.toLowerCase().replace(/(^|[\s'(-])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Du|Des|La|Le|Les|Et|D'|À)\b/g, m => m.toLowerCase());
+  const out = { fights: [], review: [], forfeits: [], skipped: [], places: [] };
+  // athlètes (liste avec ID, avant la 1re compétition)
+  const ATH = [];
+  for (const r of lines) { const t = clean(r.t);
+    const m = t.match(/^ID\s*:\s*([MF][0-9]{8}[A-Z*]{5}[0-9]{2})\s*,\s*(.+?)\s*\(([-+]\d+)\s*kg\)\s*-\s*(.+)$/i); if (!m) continue;
+    const g = nn(m[4]); ATH.push({ ref: m[1], name: m[2].trim().replace(/'/g, "’"), weight: m[3] + " kg", lat: /ambi/.test(g) ? "A" : /gauch/.test(g) ? "G" : "D", sex: m[1][0] }); }
+  for (const a of ATH) { const w = a.name.split(" "); a.first = nn(w[0]); a.sur = nn(w.slice(1).join(" ")); }
+  const VAR = { "rai'roa": "ra'iroa", keraii: "kearii", eva: "evan" };
+  function findAth(txt) { let t = " " + nn(txt) + " "; for (const [a, b] of Object.entries(VAR)) t = t.replace(" " + nn(a) + " ", " " + nn(b) + " ");
+    let best = null;
+    for (const a of ATH) for (const [key, sc] of [[a.first + " " + a.sur, 3], [a.sur + " " + a.first, 3], [a.first, 1]]) { const i = t.indexOf(" " + key + " "); if (i < 0) continue;
+      if (sc === 1 && ATH.filter(x => x.first === a.first).length > 1) continue;
+      if (!best || i < best.i || (i === best.i && key.length > best.len)) best = { i, a, len: key.length }; }
+    return best; }
+  const isTitle = r => r.tag.startsWith("R") && clean(r.t).length < 100 && !/^le titre/i.test(clean(r.t)) && clean(r.t) === clean(r.t).toUpperCase();
+  function evName(raw) { const t = clean(raw); const d = W_EVDEF.find(x => x[0].test(t)); return d ? d[1] : title(t); }
+  function parseDate(raw, yr) { const t = nn(raw); const m = t.match(/(\d{1,2})(?:\s+\d{1,2})?\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?:\s+(\d{4}))?/);
+    if (!m) return ""; const y = m[3] || yr; return y ? `${y}-${String(MONTHS[m[2]]).padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; }
+  function catOf2(ev, title_, sec, sx) { const s = nn(sec), T = nn(title_);
+    if (/poules de selection/.test(T)) return "Sélection";
+    if (/cadets 2eme 3eme division/.test(T)) { if (/2eme division/.test(s)) return "Cadets 2D"; if (/3eme division feminines|3d filles/.test(s)) return "Cadets 3D"; if (/espoirs masculins/.test(s)) return "Espoirs"; if (/espoirs feminin/.test(s)) return sx === "F" ? "Espoirs" : "Cadets 3D"; }
+    for (const x of [s, T]) { if (/equipes|demi ?finale contre|place de 3eme contre/.test(x)) return "Équipes seniors"; if (/u16/.test(x)) return "U16"; if (/minime|u15/.test(x)) return "Minimes / U15"; if (/cadet|u18/.test(x)) return "Cadets / U18"; if (/junior|u21/.test(x)) return "Juniors"; if (/senior/.test(x)) return "Seniors"; }
+    return "Seniors"; }
+  const isSection = t => /^(jour [12]\b.*|individuel seniors.*|equipes.*|demi ?finale contre.*|place de 3eme contre.*|2d sen masc|3d feminines|3d masculins|2eme division masculin.*|3eme division feminines.*|espoirs masculins.*|espoirs feminin et 3d masculin.*|u15|u16|u18|u21|seniors|juniors|cadets|minimes)$/.test(nn(t));
+  const ROUND_RX = [[/\bfinale? de rep[eê]chage\b|\bfin rep\b/i, "Repêchage"], [/½\s*fin|\bdemi\b|\b1\/2\b/i, "1/2"], [/¼|\b1\/4\b/i, "1/4"], [/\b1\/8\b/i, "1/8"], [/\b1\/1[68]\b/i, "1/16"], [/\b1\/32\b/i, "1/32"],
+    [/\bplace (de )?3\b|\bpl\.? ?3\b/i, "Place 3"], [/\brep\b/i, "Repêchage"], [/\bfinale?\b|\bfin\b/i, "Finale"], [/\bP[12]\b/, "Poule"]];
+  const latOf = g => { const t = nn(g); if (/\/|d g|dr ga|ga dr|ambi/.test(t) || /dr ?\/? ?ga/.test(g.toLowerCase())) return "A"; if (/^g/.test(t)) return "G"; if (/^d/.test(t)) return "D"; return null; };
+  const EVS = []; let ev = null, evDur = 4, sec = "", secDur = null, fight = null, lastYear = "", pendingDate = false;
+  function parseFight(t) {
+    const num = +t.match(/^(\d+)/)[1]; const body = t.replace(/^\d+\s*/, "");
+    let parts = (() => { let d = 0; for (let i = 0; i < body.length; i++) { const c = body[i]; if (c === "(") d++; else if (c === ")") d = Math.max(0, d - 1); else if (c === "/" && d === 0 && !/\d/.test(body[i - 1] || "") && !/\d/.test(body[i + 1] || "")) return [body.slice(0, i), body.slice(i + 1)]; } return [body]; })();
+    if (parts.length < 2) parts = body.split(/\s+-\s+(?=[A-ZÀ-Ý'][^()]*\()/).reduce((acc, x, i, arr) => i === arr.length - 1 && arr.length > 1 ? [arr.slice(0, -1).join(" - "), x] : acc, [body]);
+    const left = parts[0], right = parts.slice(1).join(" / ");
+    const idm = left.match(/([MF][0-9]{8}[A-Z*]{5}[0-9]{2})/); let a = idm ? ATH.find(x => x.ref === idm[1]) : null;
+    if (idm && !a) out.review.push({ kind: "ID inconnu (absent de la liste)", line: t });
+    if (!idm) { const f = findAth(left); if (f) { a = f.a; out.review.push({ kind: "Pas d'ID : athlète reconnu par son nom (" + a.name + ")", line: t }); } }
+    const rm = left.match(/(?:^|[\s-])(V|D)(?=[\s-]|$)/); const res = rm ? rm[1] : "";
+    let round = ""; for (const [rx, r] of ROUND_RX) if (rx.test(left)) { round = r; break; }
+    const cm = right.match(/\(([A-Z]{2,4}|\?)\)/); let country = cm ? cm[1].replace("?", "") : "";
+    if (!country) { const c2 = right.match(/-([A-Z]{3})\)/); if (c2) country = c2[1]; }
+    if (country === "FR") country = "FRA"; if (country === "GUAM") country = "GUM";
+    const gm = [...right.matchAll(/\(([^)]*)\)/g)].map(m => m[1]).filter(x => !/^[A-Z]{2,4}$|^\?$/.test(x)); const lat = gm.length ? latOf(gm[gm.length - 1]) : null;
+    const opp = right.replace(/\([^)]*\)/g, " ").replace(/-?\b[A-Z]{3}\)/g, " ").replace(/\bGS\b/g, " ").replace(/[\/\-]+\s*$/, "").replace(/\s+/g, " ").trim();
+    return { num, ath: a ? a.name : null, sex: a ? a.sex : "", res, round, opp, country, lat: lat || "D", latGuess: !lat, raw: t, hasSlash: parts.length > 1 };
+  }
+  function parseAction(t) {
+    t = t.replace(/\(GS\)/i, " gs ").replace(/(^|\s)'(\d{2})/, "$10'$2");
+    const both = t.match(/^M\s*&\s*P\s*-?\s*(.*)$/i);
+    if (both) { const a = parseEvent("M", both[1]), b = parseEvent("P", both[1]); if (a && b) return { evs: [...a.evs, ...b.evs], known: true }; }
+    const m = t.match(/^([MP])\s*(?:-\s*|\s+)(.*)$/); if (!m) return null;
+    return parseEvent(m[1], m[2]);
+  }
+  function close() { if (!fight) return; if (fight.skip) { fight = null; return; }
+    if (fight.forfeit) out.forfeits.push(fight.raw);
+    else if (!fight.res) { const s = suggest({ ev: fight.ev, dur: fight.dur }); out.review.push({ kind: "V/D absent" + (s ? ", déduit du score : " + s : " et score nul : combat ignoré"), line: fight.raw }); if (s) { fight.res = s; out.fights.push(fight); } }
+    else out.fights.push(fight);
+    fight = null; }
+  const evAt = [];
+  for (const r of lines) {
+    const t = clean(r.t);
+    if (isTitle(r) && !/^\d/.test(t)) { close(); const name = evName(t); const y = (t.match(/\b(20\d\d)\b/) || [])[1]; if (y) lastYear = y;
+      ev = { name, raw: t, date: "", lieu: "" }; if (!EVS.find(e => e.name === name)) EVS.push(ev); else ev = EVS.find(e => e.name === name);
+      sec = ""; secDur = null; evDur = 4; pendingDate = true; evAt[r.p] = [ev.name, ""]; continue; }
+    if (!ev) continue;
+    if (/^\(.*\)$/.test(t) && !fight) { if (pendingDate) { const inner = t.slice(1, -1); const parts = inner.split(/\s+-\s+/); ev.date = parseDate(parts[0], lastYear); if (ev.date) lastYear = ev.date.slice(0, 4); ev.lieu = parts.length > 1 ? title(parts[parts.length - 1]).replace(/ & .*/, "") : ""; pendingDate = false; } continue; }
+    pendingDate = false;
+    const dm = t.match(/^Dur[ée]e des combats\s*:\s*(\d)\s*min/i); if (dm) { if (sec) secDur = +dm[1]; else evDur = +dm[1]; continue; }
+    if (isSection(t)) { close(); sec = t; if (!/^(demi|place)/i.test(nn(t))) secDur = null; evAt[r.p] = [ev.name, sec]; continue; }
+    evAt[r.p] = evAt[r.p] || [ev.name, sec];
+    if (/^\d{1,3}\s*(-|\s)/.test(t) && /[A-Za-z]{3,}/.test(t) && !/^\d{1,2}\s*['-]\s*\d{2}/.test(t)) {
+      close(); const f = parseFight(t);
+      if (!f.ath) { out.skipped.push({ ev: ev.name, line: t }); fight = { skip: true }; continue; }
+      const cat = catOf2(ev.name, ev.raw, sec, f.sex);
+      fight = { ...f, ev: [], note: "", evName: ev.name, cat, dur: secDur || evDur };
+      if (!f.hasSlash) out.review.push({ kind: "Pas de « / » entre le judoka et l'adversaire", line: t });
+      if (f.latGuess) out.review.push({ kind: "Garde de l'adversaire absente → droitier par défaut", line: t });
+      if (!f.country) out.review.push({ kind: "Pays de l'adversaire absent", line: t });
+      continue; }
+    if (!fight) { if (!/^(v|d|p|m)?\s*-?\s*d[ée]cision$/i.test(t)) out.review.push({ kind: "Ligne hors combat ignorée", line: t }); continue; }
+    if (fight.skip) continue;
+    if (/^forfait/i.test(t)) { fight.forfeit = true; continue; }
+    if (/d[ée]cision/i.test(t) && t.length < 20) { fight.note = (fight.note ? fight.note + " · " : "") + "Décision"; continue; }
+    const a = parseAction(t);
+    if (a && a.evs) { fight.ev.push(...a.evs);
+      const sc = a.evs.every(x => x.t === "S" || x.t === "H");
+      if (!a.known && !sc && !/divers/i.test(t)) out.review.push({ kind: "Technique non reconnue → Divers", line: t });
+      if (a.evs.some(x => x.tm == null) && !/divers|shido\s*$/i.test(t)) out.review.push({ kind: "Temps non lu", line: t });
+      continue; }
+    out.review.push({ kind: "Ligne d'action non comprise", line: t });
+  }
+  close();
+  // résultats (tableaux)
+  const lastCtx = i => { for (let k = i; k >= 0; k--) if (evAt[k]) return evAt[k]; return [null, ""]; };
+  for (const tb of tables) { const [evn, s] = lastCtx(tb.after_para); if (!evn) continue;
+    for (const col of tb.body) for (const line of String(col).split("\n").map(clean).filter(Boolean)) {
+      if (/^[-+]?\d+\s*kg|^mixte|kg\b.*:|^[-+]\d+kg \/|^\+90kg/i.test(line)) continue;
+      const a = findAth(line); if (!a) { out.review.push({ kind: "Résultat : athlète non reconnu", line: evn + " · " + line }); continue; }
+      const pm = nn(line).match(/\b(\d)\s*(?:er|ere|eme)\b/); const nc = /\bnc\b/i.test(line);
+      let place = /1\/8/.test(line) ? "R8" : pm ? ({ 1: "OR", 2: "AR", 3: "BR", 5: "5", 7: "7", 9: "9" })[+pm[1]] : nc ? (/\b[1-9]\s*(combat|victoire)/i.test(line) ? "NC1" : "NC0") : null;
+      if (!place) { if (/\(0 combat/i.test(line)) place = "NC0"; else { out.review.push({ kind: "Résultat : classement non lu", line: evn + " · " + line }); continue; } }
+      out.places.push({ ev: evn, sec: s, ath: a.a.name, sex: a.a.sex, place, line }); } }
+  // documents
+  const parts = new Map(), pk = (e, c, a) => e + "|" + c + "|" + a;
+  for (const f of out.fights) { const k = pk(f.evName, f.cat, f.ath); if (!parts.has(k)) parts.set(k, { ev: f.evName, cat: f.cat, ath: f.ath, dur: f.dur, place: "", fights: [] }); parts.get(k).fights.push(f); }
+  const placeLog = [];
+  for (const p of out.places) { const e = EVS.find(x => x.name === p.ev); const cat = catOf2(p.ev, e ? e.raw : "", p.sec, p.sex); const part = parts.get(pk(p.ev, cat, p.ath));
+    if (!part) { placeLog.push("Résultat sans combat : " + p.ev + " · " + cat + " · " + p.line); continue; }
+    part.place = p.place; }
+  for (const p of parts.values()) if (!p.place && !/^Poules/.test(p.ev)) placeLog.push("Sans résultat dans les tableaux : " + p.ath + " · " + p.ev + " · " + p.cat);
+  return { ATH, EVS: EVS.filter(e => out.fights.some(f => f.evName === e.name)), parts: [...parts.values()], out, placeLog };
+}
+
+// ---------- 3. vers les documents de la base, en gardant les athlètes existants (ID interne et code) ----------
+async function wordImportDocx(file) {
+  const { lines, tables } = await docxLines(file);
+  const R = wordToData(lines, tables);
+  if (!R.ATH.length) throw new Error("Liste des athlètes (lignes « ID : … ») introuvable");
+  if (!R.out.fights.length) throw new Error("Aucun combat lu dans ce document");
+  let ord = Date.now();
+  const byRef = new Map(), byName = new Map(); for (const a of S.athletes || []) { if (a.ref) byRef.set(a.ref, a); byName.set(normName(a.name), a); }
+  const athletesDocs = [], kept = [], nameMap = {};
+  for (const a of R.ATH) { const old = byRef.get(a.ref) || byName.get(normName(a.name));
+    const doc = { id: old ? old.id : uid("a"), name: old ? old.name : a.name, ref: a.ref, sex: a.sex, weight: a.weight, lat: a.lat, code: old && old.code ? old.code : "" };
+    if (old) kept.push(old); athletesDocs.push(doc); nameMap[a.name] = doc.name; }
+  const evDocs = R.EVS.map(e => { const old = (S.events || []).find(x => normName(x.name) === normName(e.name)); return { id: old ? old.id : uid("e"), name: e.name, date: e.date || (old && old.date) || "", lieu: e.lieu || (old && old.lieu) || "", ord: ord++ }; });
+  const evId = Object.fromEntries(evDocs.map(e => [e.name, e.id]));
+  const comps = [], fights = [];
+  for (const p of R.parts) { const cid = uid("c"), e = evDocs.find(x => x.name === p.ev);
+    comps.push({ id: cid, athlete: nameMap[p.ath] || p.ath, evtId: evId[p.ev], name: p.ev, date: e.date, cat: p.cat, dur: p.dur, place: p.place || "", ord: ord++ });
+    for (const f of p.fights) fights.push({ id: uid("f"), compId: cid, n: f.num, round: f.round, opp: f.opp, country: f.country, lat: f.lat, res: f.res, ev: f.ev, note: f.note || "", ord: ord++ }); }
+  const reusedEv = new Set(evDocs.map(e => e.id));
+  const deleted = { comps: (S.comps || []).slice(), fights: (S.fights || []).slice(), events: (S.events || []).filter(e => reusedEv.has(e.id) || true), athletes: kept };
+  return { docs: { athletes: athletesDocs, events: evDocs, comps, fights }, deleted: JSON.parse(JSON.stringify(deleted)),
+    summary: { athletes: R.ATH.length, events: evDocs.length, comps: comps.length, fights: fights.length, newAthletes: athletesDocs.length - kept.length, ignored: R.out.skipped.length, forfeits: R.out.forfeits.length },
+    review: R.out.review.concat(R.out.skipped.map(s => ({ kind: "Combat ignoré : athlète inconnu", line: s.line }))), placeLog: R.placeLog };
+}
+
+// ---------- démarrage ----------
+show(location.hash.slice(1)||"stats");renderAll();
+if(GH_MODE==="athlete")athleteBoot();
+else if(GH_MODE==="admin"){codesUI();adminBoot();window.__jstatBuild=()=>buildFiles()}
+else (async()=>{
+  let api=null;try{api=window.claude&&window.claude.use?await window.claude.use("db"):null}catch(e){api=null}
+  if(!api){mode="local";try{const d=JSON.parse(localStorage.getItem("jstat-data")||"null");if(d&&d.comps){S=d;["athletes","events","techs","imports"].forEach(k=>S[k]=S[k]||[]);setTechs(S.techs)}REF=JSON.parse(localStorage.getItem("jstat-ref")||"null")}catch(e){}
+    $("banner").textContent="Mode autonome : les données sont enregistrées dans ce navigateur, sur cet appareil uniquement. Exporte régulièrement en Excel pour sauvegarder ; le bouton « Importer Excel » restaure une sauvegarde.";$("banner").classList.remove("hide");renderAll();show(view);loadPrep();return}
+  db=api;mode="db";let got={comps:false,fights:false};
+  const timer=setTimeout(()=>{$("banner").textContent="La base ne répond pas encore : les chiffres affichés peuvent être incomplets.";$("banner").classList.remove("hide")},10000);
+  const sub=col=>db.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(col==="techs")setTechs(S.techs);if(!snap.metadata.fromCache){got[col]=true;if(COLS.concat("imports").every(c=>got[c]))S._loaded=true;if(got.comps&&got.fights){clearTimeout(timer);$("banner").classList.add("hide")}}renderAll()},err=>{clearTimeout(timer);$("banner").textContent="Base indisponible ("+(err&&err.code||"erreur")+").";$("banner").classList.remove("hide")});
+  sub("comps");sub("fights");sub("athletes");sub("events");sub("techs");sub("imports");loadPrep();
+  db.doc("settings/teamref").onSnapshot(s=>{REF=s.exists?s.data():null;renderAll()},()=>{});
+})();
+}
