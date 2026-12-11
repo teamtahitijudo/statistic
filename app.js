@@ -954,7 +954,7 @@ function renderCodes(){
 }
 async function copyTxt(t){try{await navigator.clipboard.writeText(t);toast("Copié")}catch(e){prompt("Copie ce texte :",t)}}
 function codesUI(){
-  const head=document.querySelector("header .top > div");
+  const head=$("hHist").parentNode;
   head.insertAdjacentHTML("beforeend",`<button class="hb" id="hWord">Importer Word</button><input type="file" id="wordFile" accept=".docx" class="hide"><button class="hb" id="hCodes">Codes & réglages</button><button class="hb" id="ghPub">Publier</button>`);
   $("ghWho").innerHTML=`<b>Administrateur</b> · <a href="./" target="_blank">voir l'espace athlète</a> <button class="hb" id="ghOut">Se déconnecter</button>`;
   $("ghOut").onclick=()=>location.reload();
