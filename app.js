@@ -456,7 +456,7 @@ function athRecs(){const m=new Map();(S.athletes||[]).forEach(a=>a&&a.name&&m.se
 function openPanel(id){["athPanel","impPanel","histPanel","codesPanel"].filter(x=>$(x)).forEach(x=>$(x).classList.toggle("hide",x!==id));if(id)$(id).scrollIntoView({behavior:"smooth",block:"start"})}
 function renderAthPanel(){
   const rows=athRecs().map((a,i)=>{const n=S.comps.filter(c=>c.athlete===a.name).length;
-    return`<div class="athrow" data-i="${i}"><input data-af="name" value="${esc(a.name)}" aria-label="Nom"><input data-af="weight" value="${esc(a.weight||"")}" placeholder="Poids (ex. -73 kg)" aria-label="Catégorie de poids"><span class="licbox"><input data-af="lic" value="${esc(a.lic||"")}" placeholder="N° licence" aria-label="Numéro de licence" ${a.lic?'readonly class="lockd" title="Clique sur ✎ pour modifier"':""}>${a.lic?`<button type="button" class="licEd" data-licedit aria-label="Modifier le numéro de licence" title="Modifier le numéro de licence">✎</button>`:""}</span>
+    return`<div class="athrow" data-i="${i}"><input data-af="name" value="${esc(a.name)}" aria-label="Nom"><input data-af="weight" value="${esc(a.weight||"")}" placeholder="Poids (ex. -73 kg)" aria-label="Catégorie de poids"><span class="licbox"><input data-af="lic" value="${esc(a.ref||"")}" placeholder="N° licence" maxlength="16" spellcheck="false" style="text-transform:uppercase" aria-label="Numéro de licence" ${a.ref?'readonly class="lockd" title="Clique sur ✎ pour modifier"':""}>${a.ref?`<button type="button" class="licEd" data-licedit aria-label="Modifier le numéro de licence" title="Modifier le numéro de licence">✎</button>`:""}</span>
     <select data-af="lat" aria-label="Garde">${Object.entries({"":"Garde ?",...LAT}).map(([k,v])=>`<option value="${k}" ${k===(a.lat||"")?"selected":""}>${v}</option>`).join("")}</select>
     <span class="note">${n} compét.</span><span class="acts"><button data-asave="${i}">Enregistrer</button>${n?"":`<button class="danger" data-adel="${i}">Suppr.</button>`}</span></div>`}).join("");
   $("athList2").innerHTML=rows||'<p class="note">Aucun athlète pour l\'instant.</p>';
@@ -464,14 +464,14 @@ function renderAthPanel(){
 async function saveAth(rec,old){
   const name=rec.name.trim();if(!name){toast("Le nom est obligatoire");return}
   if(old&&old.name!==name&&athRecs().some(a=>a.name===name)){toast("Ce nom existe déjà");return}
-  const ref=rec.ref===undefined?undefined:String(rec.ref||"").toUpperCase().replace(/\s+/g,""),lic=String(rec.lic||"").trim();
-  if(ref&&!/^[MF][0-9]{8}[A-Z*]{5}[0-9]{2}$/.test(ref)){toast("ID invalide : M ou F + date JJMMAAAA + 5 lettres + 2 chiffres (ex. M13032009GUILL01)");return}
-  if(ref){const d=+ref.slice(1,3),m=+ref.slice(3,5);if(d<1||d>31||m<1||m>12){toast("ID invalide : la date de naissance (JJMMAAAA) n'existe pas");return}}
+  // le n° de licence EST l'ID (ex. M13032009GUILL01)
+  const ref=rec.lic===undefined?undefined:String(rec.lic||"").toUpperCase().replace(/\s+/g,"");
+  if(ref&&!/^[MF][0-9]{8}[A-Z*]{5}[0-9]{2}$/.test(ref)){toast("N° de licence invalide : M ou F + date JJMMAAAA + 5 lettres + 2 chiffres (ex. M13032009GUILL01)");return}
+  if(ref){const d=+ref.slice(1,3),m=+ref.slice(3,5);if(d<1||d>31||m<1||m>12){toast("N° de licence invalide : la date de naissance (JJMMAAAA) n'existe pas");return}}
   const dup=(k,v)=>v&&(S.athletes||[]).find(a=>a[k]&&String(a[k]).toUpperCase()===v.toUpperCase()&&(!old||a.id!==old.id));
-  if(dup("ref",ref)){toast("Cet ID est déjà utilisé par "+dup("ref",ref).name);return}
-  if(dup("lic",lic)){toast("Cette licence est déjà utilisée par "+dup("lic",lic).name);return}
+  if(dup("ref",ref)){toast("Ce n° de licence est déjà utilisé par "+dup("ref",ref).name);return}
   const base=old&&old.id?Object.assign({},(S.athletes||[]).find(a=>a.id===old.id)||old):{};
-  const doc=Object.assign(base,{id:old&&old.id||uid("a"),name,weight:rec.weight||"",lat:rec.lat||"",lic});if(ref!==undefined)doc.ref=ref;
+  const doc=Object.assign(base,{id:old&&old.id||uid("a"),name,weight:rec.weight||"",lat:rec.lat||""});delete doc.lic;if(ref!==undefined)doc.ref=ref;
   if(ref)doc.sex=ref[0];
   await put("athletes",doc,true);
   if(old&&old.name!==name){for(const c of S.comps.filter(c=>c.athlete===old.name))await put("comps",Object.assign({},c,{athlete:name}),true);if(F.ath===old.name)F.ath=name}
@@ -949,7 +949,7 @@ function openCodes(){renderCodes();openPanel("codesPanel")}
 function renderCodes(){
   ensureCodes();const all=athletes().map(n=>S.athletes.find(a=>a.name===n));
   const nb=n=>S.fights.filter(f=>{const c=S.comps.find(x=>x.id===f.compId);return c&&c.athlete===n}).length;
-  $("codesList").innerHTML=`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.lic?esc(a.lic):'<span class="note">—</span>'}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
+  $("codesList").innerHTML=`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.ref?`<code>${esc(a.ref)}</code>`:'<span class="note">—</span>'}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
   getToken().then(t=>{$("tkState").textContent=t?"Jeton enregistré sur cet appareil (chiffré).":"Aucun jeton sur cet appareil."});
 }
 async function copyTxt(t){try{await navigator.clipboard.writeText(t);toast("Copié")}catch(e){prompt("Copie ce texte :",t)}}
@@ -967,8 +967,8 @@ function codesUI(){
     if(b.dataset.ccopy)return copyTxt(a.name+" : "+a.code);
     if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}
     a.code=newCode();await adminSaveDraft();renderCodes();toast("Nouveau code : l'ancien ne marchera plus après publication")});
-  $("cAll").onclick=()=>copyTxt(athletes().map(n=>{const a=S.athletes.find(x=>x.name===n);return a.name+"\t"+(a.lic||"")+"\t"+a.code}).join("\n"));
-  $("cXls").onclick=async()=>{await loadLib(LIB_XLSX);const rows=[["Athlète","N° licence","Code","Adresse"]].concat(athletes().map(n=>{const a=S.athletes.find(x=>x.name===n);return[a.name,a.lic||"",a.code,location.href.replace(/admin\.html.*$/,"")]}));
+  $("cAll").onclick=()=>copyTxt(athletes().map(n=>{const a=S.athletes.find(x=>x.name===n);return a.name+"\t"+(a.ref||"")+"\t"+a.code}).join("\n"));
+  $("cXls").onclick=async()=>{await loadLib(LIB_XLSX);const rows=[["Athlète","N° licence","Code","Adresse"]].concat(athletes().map(n=>{const a=S.athletes.find(x=>x.name===n);return[a.name,a.ref||"",a.code,location.href.replace(/admin\.html.*$/,"")]}));
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),"Codes");saveFile("codes_athletes.xlsx",XLSX.write(wb,{bookType:"xlsx",type:"array"}))};
   $("tkSave").onclick=async()=>{const v=$("tkIn").value.trim();if(!v){toast("Colle le jeton d'abord");return}await setToken(v);$("tkIn").value="";renderCodes();toast("Jeton enregistré (chiffré) sur cet appareil")};
   $("tkDel").onclick=async()=>{await setToken(null);renderCodes();toast("Jeton effacé de cet appareil")};
@@ -1154,7 +1154,7 @@ async function wordImportDocx(file) {
   const byRef = new Map(), byName = new Map(); for (const a of S.athletes || []) { if (a.ref) byRef.set(a.ref, a); byName.set(normName(a.name), a); }
   const athletesDocs = [], kept = [], nameMap = {};
   for (const a of R.ATH) { const old = byRef.get(a.ref) || byName.get(normName(a.name));
-    const doc = { id: old ? old.id : uid("a"), name: old ? old.name : a.name, ref: a.ref, sex: a.sex, weight: a.weight, lat: a.lat, code: old && old.code ? old.code : "", lic: old && old.lic ? old.lic : "" };
+    const doc = { id: old ? old.id : uid("a"), name: old ? old.name : a.name, ref: a.ref, sex: a.sex, weight: a.weight, lat: a.lat, code: old && old.code ? old.code : "" };
     if (old) kept.push(old); athletesDocs.push(doc); nameMap[a.name] = doc.name; }
   const evDocs = R.EVS.map(e => { const old = (S.events || []).find(x => normName(x.name) === normName(e.name)); return { id: old ? old.id : uid("e"), name: e.name, date: e.date || (old && old.date) || "", lieu: e.lieu || (old && old.lieu) || "", ord: ord++ }; });
   const evId = Object.fromEntries(evDocs.map(e => [e.name, e.id]));

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Stats combat judo</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="app.css?v=202612111124">
+<link rel="stylesheet" href="app.css?v=202612111129">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
@@ -34,8 +34,8 @@
     <div class="compH"><div><h2>Athlètes</h2><p class="sub">Crée un athlète, puis saisis ou importe ses combats.</p></div><button data-close>Fermer</button></div>
     <div class="row" style="align-items:end"><div><label for="naName">Nom</label><input id="naName" placeholder="Prénom NOM"></div><div><label for="naWeight">Catégorie de poids</label><input id="naWeight" placeholder="-73 kg"></div>
       <div><label for="naLat">Garde</label><select id="naLat"><option value="">—</option><option value="D">Droitier</option><option value="G">Gaucher</option><option value="A">Ambidextre</option></select></div></div>
-    <div class="row" style="align-items:end"><div><label for="naLic">N° de licence</label><input id="naLic" placeholder="ex. M123456789" autocomplete="off"></div><div><button class="primary" id="naAdd" style="width:100%">Créer l'athlète</button></div></div>
-    <p class="note" style="margin:-4px 0 6px">Une fois enregistré, le n° de licence est grisé : clique sur ✎ pour le modifier. Il reste dans la base chiffrée de l'administrateur, les athlètes ne le voient pas.</p>
+    <div class="row" style="align-items:end"><div><label for="naLic">N° de licence</label><input id="naLic" placeholder="ex. M13032009GUILL01" maxlength="16" autocomplete="off" spellcheck="false" style="text-transform:uppercase"></div><div><button class="primary" id="naAdd" style="width:100%">Créer l'athlète</button></div></div>
+    <p class="note" style="margin:-4px 0 6px">N° de licence : M ou F + date de naissance (JJMMAAAA) + 5 lettres du nom + 2 chiffres. Une fois enregistré, il est grisé : clique sur ✎ pour le modifier. Il reste dans la base chiffrée de l'administrateur, les athlètes ne le voient pas.</p>
     <p class="step">Athlètes existants</p><div id="athList2"></div>
   </div>
   <div id="impPanel" class="card hide" style="margin-bottom:16px">
@@ -116,6 +116,6 @@
   <section id="v-combats" class="hide"></section>
 </main>
 <div id="toast" class="toast hide"></div>
-<script src="app.js?v=202612111124"></script>
+<script src="app.js?v=202612111129"></script>
 </body>
 </html>
