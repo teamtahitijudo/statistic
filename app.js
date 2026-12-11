@@ -889,7 +889,7 @@ async function adminBoot(){
         if(d.basedOn===AD.serverUpdated&&d.updated>AD.serverUpdated){loadState(d);AD.dirty=true}
         else if(d.updated>AD.serverUpdated){loadState(d);AD.dirty=true;toast("Attention : la version publiée a changé depuis ton brouillon. Ton brouillon est affiché.")}
         else localStorage.removeItem(DRAFT_KEY)}}catch(e){}
-    if(st.mustChange)setTimeout(()=>{openCodes();toast("Change le mot de passe provisoire (en bas du panneau)")},300);
+    if(st.mustChange){$("banner").innerHTML="Mot de passe provisoire : change-le dans <b>Codes & réglages</b> (en bas du panneau), puis clique sur « Publier ».";$("banner").classList.remove("hide")}
     if(ensureCodes())await adminSaveDraft();
     F={ath:"",cat:"",comp:""};ghBadge();show("stats");renderAll();
   };
@@ -973,7 +973,7 @@ function codesUI(){
   $("tkSave").onclick=async()=>{const v=$("tkIn").value.trim();if(!v){toast("Colle le jeton d'abord");return}await setToken(v);$("tkIn").value="";renderCodes();toast("Jeton enregistré (chiffré) sur cet appareil")};
   $("tkDel").onclick=async()=>{await setToken(null);renderCodes();toast("Jeton effacé de cet appareil")};
   $("pwSave").onclick=async()=>{const a=$("pw1").value,b=$("pw2").value;if(a.length<10){toast("10 caractères minimum");return}if(a!==b){toast("Les deux mots de passe diffèrent");return}
-    const tok=await getToken();AD.salt=rnd(16);AD.iter=GH_ITER_ADMIN;AD.key=await adminKey(a,AD.salt,AD.iter);AD.pass=a;AD.mustChange=false;if(tok)await setToken(tok);
+    const tok=await getToken();AD.salt=rnd(16);AD.iter=GH_ITER_ADMIN;AD.key=await adminKey(a,AD.salt,AD.iter);AD.pass=a;AD.mustChange=false;$("banner").classList.add("hide");if(tok)await setToken(tok);
     $("pw1").value=$("pw2").value="";await adminSaveDraft();toast("Mot de passe changé : clique « Publier » pour l'appliquer en ligne")};
 }
 
