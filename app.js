@@ -825,7 +825,9 @@ const aesKey=raw=>crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","
 async function seal(key,obj){const iv=rnd(12);const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,te.encode(JSON.stringify(obj))));return{iv:b64(iv),ct:b64(ct)}}
 async function unseal(key,box){const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(box.iv)},key,unb64(box.ct));return JSON.parse(td.decode(pt))}
 // code athlète -> {clé, nom de fichier}
-async function codeKeys(code){const bits=await pbkdf2(normCode(code),GH_SALT,GH_ITER_CODE,384);return{key:await aesKey(bits.slice(0,32)),file:"data/a/"+hex(bits.slice(32,48))+".json"}}
+const CODE_CACHE=new Map();
+async function codeKeys(code){const n=normCode(code);if(CODE_CACHE.has(n))return CODE_CACHE.get(n);const r=await codeKeys0(n);CODE_CACHE.set(n,r);return r}
+async function codeKeys0(code){const bits=await pbkdf2(normCode(code),GH_SALT,GH_ITER_CODE,384);return{key:await aesKey(bits.slice(0,32)),file:"data/a/"+hex(bits.slice(32,48))+".json"}}
 async function adminKey(pass,salt,iter){return aesKey(await pbkdf2(pass,salt,iter||GH_ITER_ADMIN,256))}
 const fetchJSON=async u=>{const r=await fetch(u+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw Object.assign(new Error("http "+r.status),{status:r.status});return r.json()};
 
@@ -866,11 +868,11 @@ async function athleteBoot(){
 // ================== ESPACE ADMINISTRATEUR ==================
 const AD={key:null,salt:null,iter:GH_ITER_ADMIN,serverUpdated:"",dirty:false,pass:null,mustChange:false};
 const DRAFT_KEY="jstat-admin-draft",TOKEN_KEY="jstat-admin-token";
-function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports},ref:REF||null,mustChange:!!AD.mustChange}}
+function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports},ref:REF||null,mustChange:!!AD.mustChange,pubHash:AD.pubHash||{}}}
 async function adminSaveDraft(){if(!AD.key)return;AD.dirty=true;ghBadge();
   try{const st=adminState();st.basedOn=AD.serverUpdated;const box=await seal(AD.key,st);localStorage.setItem(DRAFT_KEY,JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...box}))}catch(e){toast("Brouillon non enregistré sur cet appareil")}}
 function ghBadge(){const b=$("ghPub");if(b){b.classList.toggle("primary",AD.dirty);b.textContent=AD.dirty?"Publier les modifications":"Publier"}}
-function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[]};setTechs(S.techs);REF=st.ref||null}
+function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[]};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{}}
 function ensureCodes(){const names=athletes();let n=0;
   for(const name of names){let a=(S.athletes||[]).find(x=>x.name===name);if(!a){a={id:uid("a"),name};S.athletes.push(a)}if(!a.code){a.code=newCode();n++}}
   const used=new Set();for(const a of S.athletes){while(used.has(normCode(a.code)))a.code=newCode();used.add(normCode(a.code))}
@@ -898,23 +900,28 @@ async function adminBoot(){
 }
 
 // ---------- génération des fichiers publiés ----------
-async function buildFiles(progress){
+const sha256hex=async t=>hex(new Uint8Array(await crypto.subtle.digest("SHA-256",te.encode(t))));
+// Ne chiffre que les fichiers athlètes dont le contenu a changé depuis la dernière publication (all=true : tout)
+async function buildFiles(progress,all){
   ensureCodes();
-  const savedF=F,files={},all=athletes();
+  const savedF=F,files={},names=athletes(),hashes={},live=new Set();
   const cats=["",...new Set(S.comps.map(c=>c.cat))];
   const team={};for(const c of cats){F={ath:"",cat:c,comp:""};const t=teamIndicators();if(t)team[c]=t}
   F=savedF;
-  const updated=new Date().toISOString();let i=0;
-  for(const name of all){const a=S.athletes.find(x=>x.name===name);
+  const updated=new Date().toISOString(),prev=all?{}:(AD.pubHash||{});let i=0,changed=0;
+  for(const name of names){const a=S.athletes.find(x=>x.name===name);
     const comps=S.comps.filter(c=>c.athlete===name),ids=new Set(comps.map(c=>c.id)),evIds=new Set(comps.map(c=>c.evtId));
-    const B={v:1,updated,ath:{name:a.name,weight:a.weight||"",lat:a.lat||"",sex:a.sex||""},
+    const B={v:1,ath:{name:a.name,weight:a.weight||"",lat:a.lat||"",sex:a.sex||""},
       events:(S.events||[]).filter(e=>evIds.has(e.id)).map(({batch,...e})=>e),techs:S.techs||[],
       comps:comps.map(({batch,...c})=>c),fights:S.fights.filter(f=>ids.has(f.compId)).map(({batch,...f})=>f),
       team:Object.fromEntries(Object.entries(team).filter(([c])=>!c||comps.some(x=>x.cat===c))),ref:REF||null};
-    const {key,file}=await codeKeys(a.code);files[file]=JSON.stringify(await seal(key,B));progress&&progress(++i,all.length)}
-  const st=adminState();st.updated=updated;
+    const {key,file}=await codeKeys(a.code);live.add(file);
+    const h=await sha256hex(JSON.stringify(B));hashes[file]=h;
+    if(prev[file]!==h){B.updated=updated;files[file]=JSON.stringify(await seal(key,B));changed++}
+    progress&&progress(++i,names.length)}
+  const st=adminState();st.updated=updated;st.pubHash=hashes;
   files["data/admin.enc"]=JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...await seal(AD.key,st)});
-  return{files,updated};
+  return{files,updated,hashes,live,changed,total:names.length};
 }
 
 // ---------- publication par l'API GitHub (un seul commit) ----------
@@ -928,18 +935,20 @@ async function publish(btn){
   if(!await getToken()){openCodes();toast("Ajoute d'abord ton jeton GitHub (panneau « Codes & réglages »)");$("tkIn")&&$("tkIn").focus();return}
   btn.disabled=true;const say=t=>btn.textContent=t;
   try{
-    say("Chiffrement…");const {files,updated}=await buildFiles((n,t)=>say(`Chiffrement ${n}/${t}…`));
+    say("Préparation…");const B=await buildFiles((n,t)=>say(`Préparation ${n}/${t}…`));const {files,updated}=B;
     say("Envoi…");const ref=await gh(`/git/ref/heads/${GH_REPO.branch}`);const base=await gh(`/git/commits/${ref.object.sha}`);
     const tree=await gh(`/git/trees/${base.tree.sha}?recursive=1`);
-    const entries=[];let n=0;const list=Object.entries(files);
-    for(const [path,content] of list){const blob=await gh("/git/blobs",{method:"POST",body:JSON.stringify({content:b64(te.encode(content)),encoding:"base64"})});
-      entries.push({path,mode:"100644",type:"blob",sha:blob.sha});say(`Envoi ${++n}/${list.length}…`)}
-    for(const t of tree.tree||[])if(t.type==="blob"&&/^data\/a\/.+\.json$/.test(t.path)&&!files[t.path])entries.push({path:t.path,mode:"100644",type:"blob",sha:null}); // anciens codes
+    const entries=[],list=Object.entries(files);let n=0;
+    for(let k=0;k<list.length;k+=6)await Promise.all(list.slice(k,k+6).map(async([path,content])=>{
+      const blob=await gh("/git/blobs",{method:"POST",body:JSON.stringify({content:b64(te.encode(content)),encoding:"base64"})});
+      entries.push({path,mode:"100644",type:"blob",sha:blob.sha});say(`Envoi ${++n}/${list.length}…`)}));
+    const gone=(tree.tree||[]).filter(t=>t.type==="blob"&&/^data\/a\/.+\.json$/.test(t.path)&&!B.live.has(t.path));
+    for(const t of gone)entries.push({path:t.path,mode:"100644",type:"blob",sha:null}); // anciens codes
     const nt=await gh("/git/trees",{method:"POST",body:JSON.stringify({base_tree:base.tree.sha,tree:entries})});
     const cm=await gh("/git/commits",{method:"POST",body:JSON.stringify({message:"Mise à jour des statistiques ("+new Date().toLocaleDateString("fr-FR")+")",tree:nt.sha,parents:[ref.object.sha]})});
     await gh(`/git/refs/heads/${GH_REPO.branch}`,{method:"PATCH",body:JSON.stringify({sha:cm.sha})});
-    AD.serverUpdated=updated;AD.dirty=false;localStorage.removeItem(DRAFT_KEY);ghBadge();
-    toast("Publié : les athlètes verront la mise à jour d'ici 1 à 2 minutes");
+    AD.serverUpdated=updated;AD.pubHash=B.hashes;AD.dirty=false;localStorage.removeItem(DRAFT_KEY);ghBadge();
+    toast(`Publié : ${B.changed} fiche${B.changed>1?"s":""} athlète mise${B.changed>1?"s":""} à jour sur ${B.total}${gone.length?`, ${gone.length} ancien${gone.length>1?"s":""} code${gone.length>1?"s":""} supprimé${gone.length>1?"s":""}`:""}. Visible d'ici 1 à 2 minutes.`);
   }catch(x){toast("Publication impossible : "+(x.message||x));ghBadge()}
   btn.disabled=false;ghBadge();
 }
@@ -1172,7 +1181,7 @@ async function wordImportDocx(file) {
 // ---------- démarrage ----------
 show(location.hash.slice(1)||"stats");renderAll();
 if(GH_MODE==="athlete")athleteBoot();
-else if(GH_MODE==="admin"){codesUI();adminBoot();window.__jstatBuild=()=>buildFiles()}
+else if(GH_MODE==="admin"){codesUI();adminBoot();window.__jstatBuild=a=>buildFiles(null,a)}
 else (async()=>{
   let api=null;try{api=window.claude&&window.claude.use?await window.claude.use("db"):null}catch(e){api=null}
   if(!api){mode="local";try{const d=JSON.parse(localStorage.getItem("jstat-data")||"null");if(d&&d.comps){S=d;["athletes","events","techs","imports"].forEach(k=>S[k]=S[k]||[]);setTechs(S.techs)}REF=JSON.parse(localStorage.getItem("jstat-ref")||"null")}catch(e){}
