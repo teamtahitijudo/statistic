@@ -112,7 +112,7 @@ button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--lin
 .exp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .radar{width:100%;max-width:560px;display:block;margin:0 auto;height:auto}
 .hb{background:#ffffff1f;color:#fff;border:1px solid #ffffff66;min-height:44px}
-.athrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.athrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,.9fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .athrow .acts{display:flex;gap:6px;justify-content:flex-end;min-width:172px}
 .impa{padding:12px 0;border-bottom:1px solid var(--line)}
 .ck{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);margin:4px 0 8px}.ck input{width:22px;min-height:22px;height:22px}
@@ -131,3 +131,6 @@ code.code{font:600 15px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1
 .ro #t-saisie,.ro #t-combats,.ro #hAth,.ro #hImp,.ro #hHist,.ro #fAth,.ro #prepCard,.ro #refCard,.ro #v-saisie,.ro #v-combats{display:none!important}
 
 @media(max-width:900px) and (min-width:601px){.athrow{grid-template-columns:repeat(3,minmax(0,1fr))}.athrow .acts{grid-column:span 2}}
+.licbox{display:flex;gap:4px;min-width:0}.licbox input{flex:1;min-width:0}
+input.lockd{background:var(--line);color:var(--mut);cursor:not-allowed}
+.licEd{padding:0 10px;flex:none}
