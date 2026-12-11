@@ -948,7 +948,7 @@ function openCodes(){renderCodes();openPanel("codesPanel")}
 function renderCodes(){
   ensureCodes();const all=athletes().map(n=>S.athletes.find(a=>a.name===n));
   const nb=n=>S.fights.filter(f=>{const c=S.comps.find(x=>x.id===f.compId);return c&&c.athlete===n}).length;
-  $("codesList").innerHTML=`<table><thead><tr><th>Athlète</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody>${all.map(a=>`<tr><td>${esc(a.name)}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
+  $("codesList").innerHTML=`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.lic?esc(a.lic):'<span class="note">—</span>'}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
   getToken().then(t=>{$("tkState").textContent=t?"Jeton enregistré sur cet appareil (chiffré).":"Aucun jeton sur cet appareil."});
 }
 async function copyTxt(t){try{await navigator.clipboard.writeText(t);toast("Copié")}catch(e){prompt("Copie ce texte :",t)}}
@@ -966,8 +966,8 @@ function codesUI(){
     if(b.dataset.ccopy)return copyTxt(a.name+" : "+a.code);
     if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}
     a.code=newCode();await adminSaveDraft();renderCodes();toast("Nouveau code : l'ancien ne marchera plus après publication")});
-  $("cAll").onclick=()=>copyTxt(athletes().map(n=>{const a=S.athletes.find(x=>x.name===n);return a.name+"\t"+a.code}).join("\n"));
-  $("cXls").onclick=async()=>{await loadLib(LIB_XLSX);const rows=[["Athlète","Code","Adresse"]].concat(athletes().map(n=>{const a=S.athletes.find(x=>x.name===n);return[a.name,a.code,location.href.replace(/admin\.html.*$/,"")]}));
+  $("cAll").onclick=()=>copyTxt(athletes().map(n=>{const a=S.athletes.find(x=>x.name===n);return a.name+"\t"+(a.lic||"")+"\t"+a.code}).join("\n"));
+  $("cXls").onclick=async()=>{await loadLib(LIB_XLSX);const rows=[["Athlète","N° licence","Code","Adresse"]].concat(athletes().map(n=>{const a=S.athletes.find(x=>x.name===n);return[a.name,a.lic||"",a.code,location.href.replace(/admin\.html.*$/,"")]}));
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),"Codes");saveFile("codes_athletes.xlsx",XLSX.write(wb,{bookType:"xlsx",type:"array"}))};
   $("tkSave").onclick=async()=>{const v=$("tkIn").value.trim();if(!v){toast("Colle le jeton d'abord");return}await setToken(v);$("tkIn").value="";renderCodes();toast("Jeton enregistré (chiffré) sur cet appareil")};
   $("tkDel").onclick=async()=>{await setToken(null);renderCodes();toast("Jeton effacé de cet appareil")};
