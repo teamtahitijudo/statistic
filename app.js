@@ -316,7 +316,7 @@ async function exportPdf(btn){
   btn.disabled=true;btn.textContent="Préparation…";
   try{await loadLib(LIB_PDF);await loadLib(LIB_AT)}catch(e){toast("Impossible de charger le module PDF");btn.disabled=false;btn.textContent="Exporter PDF";return}
   const R=report(),{jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"}),W=210,M=14;
-  const BLUE=[22,56,168],RED=[214,61,34],INK=[15,26,51],MUT=[91,102,128];
+  const BLUE=[10,92,143],RED=[206,17,38],INK=[27,26,31],MUT=[102,97,108];
   const txt=s=>String(s).replace(/[−–]/g,"-").replace(/…/g,"...").replace(/[«»]/g,'"');
   doc.setFillColor(...BLUE);doc.rect(0,0,W,30,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text("Statistiques de combat",M,14);
   doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text(txt(R.scope)+"  ·  "+new Date().toLocaleDateString("fr-FR"),M,22);
@@ -832,7 +832,7 @@ const fetchJSON=async u=>{const r=await fetch(u+"?t="+Date.now(),{cache:"no-stor
 // ---------- écran de connexion commun ----------
 function ghLogin({title,sub,label,type,btn,onSubmit,extra}){
   const box=document.createElement("div");box.id="ghLogin";box.className="ghlogin";
-  box.innerHTML=`<form class="card" autocomplete="off"><h1>${esc(title)}</h1><p class="sub">${sub}</p>
+  box.innerHTML=`<form class="card" autocomplete="off"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><h1>${esc(title)}</h1><p class="sub">${sub}</p>
     <label for="ghIn">${esc(label)}</label><input id="ghIn" type="${type}" ${type==="text"?'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH"':""} required>
     <p class="ghErr" id="ghErr" role="alert"></p><button class="primary" id="ghGo" type="submit">${esc(btn)}</button>${extra||""}</form>`;
   document.body.appendChild(box);document.body.classList.add("locked");setTimeout(()=>$("ghIn").focus(),50);
