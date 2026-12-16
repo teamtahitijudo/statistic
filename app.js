@@ -15,7 +15,7 @@ function setTechs(custom){TECH=BASE_TECH.concat((custom||[]).filter(t=>t&&t.id&&
 const techKey=k=>TK[k]&&TK[k].f==="nw"?"nw":k;
 setTechs([]);
 const TYPES={I:"Ippon",W:"Waza-ari",Y:"Yuko",S:"Shido",H:"Hansoku direct"};
-const PLACES={OR:"Or",AR:"Argent",BR:"Bronze","5":"5e","7":"7e","9":"9e",R8:"1/8 de finale",NC1:"NC (1 victoire min.)",NC0:"NC (0 victoire)","":"—"};
+const PLACES={OR:"Or",AR:"Argent",BR:"Bronze","4":"4e","5":"5e","7":"7e","9":"9e",R8:"1/8 de finale",NC1:"NC (1 victoire min.)",NC0:"NC (0 victoire)","":"—"};
 const LAT={D:"Droitier",G:"Gaucher",A:"Ambidextre"};
 const ZONES=[["PYF","Polynésie (PYF)",["PYF"]],["PAC","Pacifique",["VAN","FIJ","SAM","ASA","TGA","PNG","SOL","WLF","COK","KIR","NRU","PLW","FSM","MHL","TUV","GUM","NIU"]],["OCE","AUS · NZL · NCL",["AUS","NZL","NCL"]],["INT","FRA · CAN · USA · Europe · Asie",["FRA","CAN","USA","GBR","GER","ITA","ESP","POR","NED","BEL","SUI","AUT","POL","CZE","HUN","ROU","BUL","SRB","CRO","SLO","GRE","TUR","UKR","RUS","GEO","AZE","ARM","ISR","SWE","NOR","FIN","DEN","IRL","LUX","MON","JPN","KOR","CHN","HKG","TPE","MGL","KAZ","UZB","KGZ","TJK","IND","THA","VIE","PHI","INA","MAS","SGP","IRI","UAE","MDA","LTU","LAT","EST","BLR","SVK","BIH","MKD","MNE","ALB","CYP","MLT","ISL","AND","SMR","LIE","MEX"]],["AUT","Autres",[]]];
 function zoneOf(c){c=(c||"").toUpperCase();for(const z of ZONES)if(z[2].includes(c))return z[0];return "AUT"}
@@ -1062,9 +1062,12 @@ function wordToData(lines, tables) {
   function catOf2(ev, title_, sec, sx) { const s = nn(sec), T = nn(title_);
     if (/poules de selection/.test(T)) return "Sélection";
     if (/cadets 2eme 3eme division/.test(T)) { if (/2eme division/.test(s)) return "Cadets 2D"; if (/3eme division feminines|3d filles/.test(s)) return "Cadets 3D"; if (/espoirs masculins/.test(s)) return "Espoirs"; if (/espoirs feminin/.test(s)) return sx === "F" ? "Espoirs" : "Cadets 3D"; }
+    if (/equipes mixtes|^equipe pyf/.test(s)) return "Équipes mixtes";
+    if (/\belite\b/.test(s)) return "Élite";
     for (const x of [s, T]) { if (/equipes|demi ?finale contre|place de 3eme contre/.test(x)) return "Équipes seniors"; if (/u16/.test(x)) return "U16"; if (/minime|u15/.test(x)) return "Minimes / U15"; if (/cadet|u18/.test(x)) return "Cadets / U18"; if (/junior|u21/.test(x)) return "Juniors"; if (/senior/.test(x)) return "Seniors"; }
     return "Seniors"; }
-  const isSection = t => /^(jour [12]\b.*|individuel seniors.*|equipes.*|demi ?finale contre.*|place de 3eme contre.*|2d sen masc|3d feminines|3d masculins|2eme division masculin.*|3eme division feminines.*|espoirs masculins.*|espoirs feminin et 3d masculin.*|u15|u16|u18|u21|seniors|juniors|cadets|minimes)$/.test(nn(t));
+  const isSection = t => /^(jour [12]\b.*|individuel seniors.*|equipes.*|demi ?finale contre.*|place de 3eme contre.*|2d sen masc|3d feminines|3d masculins|2eme division masculin.*|3eme division feminines.*|espoirs masculins.*|espoirs feminin et 3d masculin.*|u15|u16|u18|u21|seniors|juniors|cadets|minimes|categorie .*|challenge par equipes.*|equipe pyf.*)$/.test(nn(t));
+  const TEAM_PL = { 1: "OR", 2: "AR", 3: "BR", 4: "4", 5: "5", 7: "7" }; let teamRes = null;
   const ROUND_RX = [[/\bfinale? de rep[eê]chage\b|\bfin rep\b/i, "Repêchage"], [/½\s*fin|\bdemi\b|\b1\/2\b/i, "1/2"], [/¼|\b1\/4\b/i, "1/4"], [/\b1\/8\b/i, "1/8"], [/\b1\/1[68]\b/i, "1/16"], [/\b1\/32\b/i, "1/32"],
     [/\bplace (de )?3\b|\bpl\.? ?3\b/i, "Place 3"], [/\brep\b/i, "Repêchage"], [/\bfinale?\b|\bfin\b/i, "Finale"], [/\bP[12]\b/, "Poule"]];
   const latOf = g => { const t = nn(g); if (/\/|d g|dr ga|ga dr|ambi/.test(t) || /dr ?\/? ?ga/.test(g.toLowerCase())) return "A"; if (/^g/.test(t)) return "G"; if (/^d/.test(t)) return "D"; return null; };
@@ -1103,12 +1106,16 @@ function wordToData(lines, tables) {
     const t = clean(r.t);
     if (isTitle(r) && !/^\d/.test(t)) { close(); const name = evName(t); const y = (t.match(/\b(20\d\d)\b/) || [])[1]; if (y) lastYear = y;
       ev = { name, raw: t, date: "", lieu: "" }; if (!EVS.find(e => e.name === name)) EVS.push(ev); else ev = EVS.find(e => e.name === name);
-      sec = ""; secDur = null; evDur = 4; pendingDate = true; evAt[r.p] = [ev.name, ""]; continue; }
+      sec = ""; secDur = null; evDur = 4; pendingDate = true; teamRes = null; evAt[r.p] = [ev.name, ""]; continue; }
     if (!ev) continue;
     if (/^\(.*\)$/.test(t) && !fight) { if (pendingDate) { const inner = t.slice(1, -1); const parts = inner.split(/\s+-\s+/); ev.date = parseDate(parts[0], lastYear); if (ev.date) lastYear = ev.date.slice(0, 4); ev.lieu = parts.length > 1 ? title(parts[parts.length - 1]).replace(/ & .*/, "") : ""; pendingDate = false; } continue; }
     pendingDate = false;
     const dm = t.match(/^Dur[ée]e des combats\s*:\s*(\d)\s*min/i); if (dm) { if (sec) secDur = +dm[1]; else evDur = +dm[1]; continue; }
-    if (isSection(t)) { close(); sec = t; if (!/^(demi|place)/i.test(nn(t))) secDur = null; evAt[r.p] = [ev.name, sec]; continue; }
+    { const tr = nn(t).match(/^equipe .*?\b(\d)\s*(?:er|ere|eme)$/); if (tr) { close(); teamRes = TEAM_PL[+tr[1]] || null; if (!teamRes) out.review.push({ kind: "Résultat d'équipe non lu", line: t }); continue; } }
+    if (/^(finales?|demi ?finales?|repechages?|resultats?)$/.test(nn(t))) { close(); continue; }
+    { const im = t.match(/^([MF][0-9]{8}[A-Z*]{5}[0-9]{2})\s*,/); if (im && !fight) { const a = ATH.find(x => x.ref === im[1]);
+      if (teamRes && a) out.places.push({ ev: ev.name, sec, ath: a.name, sex: a.sex, place: teamRes, line: t }); else if (!a) out.review.push({ kind: "ID inconnu (absent de la liste)", line: t }); continue; } }
+    if (isSection(t)) { close(); teamRes = null; sec = t; if (!/^(demi|place|equipe pyf)/i.test(nn(t))) secDur = null; evAt[r.p] = [ev.name, sec]; continue; }
     evAt[r.p] = evAt[r.p] || [ev.name, sec];
     if (/^\d{1,3}\s*(-|\s)/.test(t) && /[A-Za-z]{3,}/.test(t) && !/^\d{1,2}\s*['-]\s*\d{2}/.test(t)) {
       close(); const f = parseFight(t);
@@ -1139,7 +1146,7 @@ function wordToData(lines, tables) {
       if (/^[-+]?\d+\s*kg|^mixte|kg\b.*:|^[-+]\d+kg \/|^\+90kg/i.test(line)) continue;
       const a = findAth(line); if (!a) { out.review.push({ kind: "Résultat : athlète non reconnu", line: evn + " · " + line }); continue; }
       const pm = nn(line).match(/\b(\d)\s*(?:er|ere|eme)\b/); const nc = /\bnc\b/i.test(line);
-      let place = /1\/8/.test(line) ? "R8" : pm ? ({ 1: "OR", 2: "AR", 3: "BR", 5: "5", 7: "7", 9: "9" })[+pm[1]] : nc ? (/\b[1-9]\s*(combat|victoire)/i.test(line) ? "NC1" : "NC0") : null;
+      let place = /1\/8/.test(line) ? "R8" : pm ? ({ 1: "OR", 2: "AR", 3: "BR", 4: "4", 5: "5", 7: "7", 9: "9" })[+pm[1]] : nc ? (/\b[1-9]\s*(combat|victoire)/i.test(line) ? "NC1" : "NC0") : null;
       if (!place) { if (/\(0 combat/i.test(line)) place = "NC0"; else { out.review.push({ kind: "Résultat : classement non lu", line: evn + " · " + line }); continue; } }
       out.places.push({ ev: evn, sec: s, ath: a.a.name, sex: a.a.sex, place, line }); } }
   // documents
