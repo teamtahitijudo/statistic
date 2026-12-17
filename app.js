@@ -1,6 +1,7 @@
 
 {
 /*ENGINE*/
+const FAM_SHORT={avt:"Avant",arr:"Arrière",bal:"Balayages",ctr:"Contres",nw:"Ne-waza (sol)",aut:"Autres"};
 const FAM={san:"Sanctions",nw:"Ne-waza",ctr:"Contres",avt:"Techniques avant",arr:"Techniques arrière",bal:"Balayages",aut:"Autres"};
 const BASE_TECH=[["moul","Moulinette","san"],["refus","Refus de saisie","san"],["fa","Fausse attaque","san"],["post","Posture","san"],["jambe","Saisie de jambe","san"],["doigts","Saisie doigts","san"],["tete","Passage de tête","san"],["crois","Garde croisée","san"],["rupture","Rupture","san"],["chouchou","Chouchou","san"],["temps","Perte de temps","san"],["sortie","Sortie de tapis","san"],["ceint","Ceinture","san"],["sank","Kata sankaku","san"],["diving","Diving (hansokumake)","san"],["fauch","Fauchage jambe d'appui (hansokumake)","san"],["liane","Liane (hansokumake)","san"],["sautre","Autres / divers","san"],
 ["etr","Étranglement","nw"],["clef","Clé de bras (juji)","nw"],["immo","Immobilisation","nw"],
@@ -15,6 +16,7 @@ function setTechs(custom){TECH=BASE_TECH.concat((custom||[]).filter(t=>t&&t.id&&
 const techKey=k=>TK[k]&&TK[k].f==="nw"?"nw":k;
 setTechs([]);
 const TYPES={I:"Ippon",W:"Waza-ari",Y:"Yuko",S:"Shido",H:"Hansoku direct"};
+const PLACE_ORDER=["OR","AR","BR","4","5","7","9","R8","NC1","NC0",""];
 const PLACES={OR:"Or",AR:"Argent",BR:"Bronze","4":"4e","5":"5e","7":"7e","9":"9e",R8:"1/8 de finale",NC1:"NC (1 victoire min.)",NC0:"NC (0 victoire)","":"—"};
 const LAT={D:"Droitier",G:"Gaucher",A:"Ambidextre"};
 const ZONES=[["PYF","Polynésie (PYF)",["PYF"]],["PAC","Pacifique",["VAN","FIJ","SAM","ASA","TGA","PNG","SOL","WLF","COK","KIR","NRU","PLW","FSM","MHL","TUV","GUM","NIU"]],["OCE","AUS · NZL · NCL",["AUS","NZL","NCL"]],["INT","FRA · CAN · USA · Europe · Asie",["FRA","CAN","USA","GBR","GER","ITA","ESP","POR","NED","BEL","SUI","AUT","POL","CZE","HUN","ROU","BUL","SRB","CRO","SLO","GRE","TUR","UKR","RUS","GEO","AZE","ARM","ISR","SWE","NOR","FIN","DEN","IRL","LUX","MON","JPN","KOR","CHN","HKG","TPE","MGL","KAZ","UZB","KGZ","TJK","IND","THA","VIE","PHI","INA","MAS","SGP","IRI","UAE","MDA","LTU","LAT","EST","BLR","SVK","BIH","MKD","MNE","ALB","CYP","MLT","ISL","AND","SMR","LIE","MEX"]],["AUT","Autres",[]]];
@@ -391,7 +393,7 @@ function renderCompSelect(){
   if(ncOpen||!cs.length)$("sComp").value="__new";
   $("newComp").classList.toggle("hide",!(ncOpen||!cs.length));
   const pv=$("ncPlace").value||"";
-  $("ncPlace").innerHTML=Object.entries(PLACES).map(([k,v])=>`<option value="${k}" ${k===pv?"selected":""}>${v}</option>`).join("");
+  $("ncPlace").innerHTML=PLACE_ORDER.map(k=>`<option value="${k}" ${k===pv?"selected":""}>${PLACES[k]}</option>`).join("");
   const ev=events(),cur=$("ncEvt").value;
   $("ncEvt").innerHTML=`<option value="__new">+ Nouvelle compétition</option>`+ev.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.date?" · "+esc(e.date):""}</option>`).join("");
   $("ncEvt").value=ncEvtTouched&&cur&&(cur==="__new"||evtOf(cur))?cur:(ev.length?ev[0].id:"__new");
@@ -404,7 +406,7 @@ function renderBuilder(){
   const isSan=B.t==="S"||B.t==="H";
   $("techLbl").textContent=isSan?"Motif de la sanction":"Technique";
   $("bFams").classList.toggle("hide",isSan);
-  $("bFams").innerHTML=Object.entries(FAM).filter(([k])=>k!=="san").map(([k,v])=>`<button class="chip ${B.fam===k?"on":""}" data-f="${k}">${v.replace("Techniques ","")}</button>`).join("");
+  $("bFams").innerHTML=["avt","arr","bal","ctr","nw","aut"].map(k=>`<button class="chip ${B.fam===k?"on":""}" data-f="${k}">${FAM_SHORT[k]}</button>`).join("");
   const div=isSan?"sautre":"autre";
   const list=TECH.filter(t=>t[0]!==div&&(isSan?t[2]==="san":t[2]===B.fam));
   const dv=TK[div];
@@ -425,7 +427,7 @@ function renderTimeline(){
   const a=analyse(Object.assign({},draft,{dur:effDur()}));
   const lbl=s=>["I","W","Y"].map(k=>s[k]?(s[k]+k):"").filter(Boolean).join(" ")+(s.S?` · ${s.S} sh`:"")||"0";
   $("scM").textContent=lbl(a.sc.M);$("scP").textContent=lbl(a.sc.P);
-  $("tl").innerHTML=a.seq.length?a.seq.map(e=>`<div class="ev ${e.s}"><time>${fmtT(e)}</time><span><b>${e.s==="M"?"Marqué":"Pris"}</b> · ${TYPES[e.t]}${e.t==="S"?" "+e.ord:""} · ${esc(TK[e.k]?TK[e.k].l:"")}</span><button data-del="${e.i}" aria-label="Supprimer">✕</button></div>`).join(""):'<p class="note">Aucune action. Un combat sans score se termine aussi sur victoire ou défaite.</p>';
+  $("tl").innerHTML=a.seq.length?a.seq.map(e=>`<div class="ev ${e.s}"><time>${fmtT(e)}</time><span><b>${e.s==="M"?"Marqué":"Pris"}</b> · ${TYPES[e.t]}${e.t==="S"?" "+e.ord:""} · ${esc(TK[e.k]?TK[e.k].l:"")}${e.t!=="S"&&e.t!=="H"&&TK[e.k]&&FAM_SHORT[TK[e.k].f]?` <span class="note">— ${FAM[TK[e.k].f]}</span>`:""}</span><button data-del="${e.i}" aria-label="Supprimer">✕</button></div>`).join(""):'<p class="note">Aucune action. Un combat sans score se termine aussi sur victoire ou défaite.</p>';
   if(!draft.res){const s=suggest(draft);document.querySelectorAll("#dRes button").forEach(b=>{b.classList.remove("on");b.style.borderStyle=b.dataset.r===s?"dashed":""})}
   else document.querySelectorAll("#dRes button").forEach(b=>{b.style.borderStyle="";b.classList.toggle("on",b.dataset.r===draft.res)});
   $("dSave").textContent=draft.id?"Mettre à jour le combat":"Enregistrer le combat";
@@ -438,7 +440,7 @@ function renderCombats(){
     const fs=fights.filter(f=>f.compId===c.id).sort((a,b)=>(+a.n||0)-(+b.n||0));
     return `<div class="card"><div class="compH"><div><h2>${esc(cName(c))}</h2><p class="sub">${esc(c.athlete)} · ${esc(c.cat)}${cDate(c)?" · "+esc(cDate(c)):""}</p></div>
      <div style="display:flex;gap:6px"><select data-cdur="${esc(c.id)}" aria-label="Durée des combats">${Object.entries(DURS).map(([k,v])=>`<option value="${k}" ${+k===compDur(c.id)?"selected":""}>${v}</option>`).join("")}</select>
-     <select data-place="${esc(c.id)}" aria-label="Classement">${Object.entries(PLACES).map(([k,v])=>`<option value="${k}" ${k===(c.place||"")?"selected":""}>${v}</option>`).join("")}</select></div></div>
+     <select data-place="${esc(c.id)}" aria-label="Classement">${PLACE_ORDER.map(k=>`<option value="${k}" ${k===(c.place||"")?"selected":""}>${PLACES[k]}</option>`).join("")}</select></div></div>
      ${fs.map(f=>{const a=analyse(f);return `<div class="fight"><div><span class="tag ${f.res}">${f.res||"?"}</span> <b>${esc(f.opp||"Adversaire")}</b> <span class="note">${esc(f.country)} · ${esc(LAT[f.lat]||"")}${f.round?" · "+esc(f.round):""}${f.n?" · n°"+esc(f.n):""}${+f.dur&&+f.dur!==compDur(c.id)?" · "+esc(f.dur)+" min":""}</span>
       <div class="note">${a.seq.filter(e=>e.t!=="S").map(e=>`${e.s==="M"?"+":"−"}${TYPES[e.t]} ${esc(TK[e.k]?TK[e.k].l:"")} ${fmtT(e)}`).join(" · ")||"Pas de score"}${a.sc.M.S||a.sc.P.S?` · shidos ${a.sc.M.S}/${a.sc.P.S}`:""}${f.note?" · "+esc(f.note):""}</div></div>
       <div class="acts"><button data-edit="${esc(f.id)}">Modifier</button><button class="danger" data-delf="${esc(f.id)}">Suppr.</button></div></div>`}).join("")||'<p class="note">Aucun combat.</p>'}
