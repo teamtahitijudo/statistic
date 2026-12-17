@@ -956,6 +956,11 @@ async function publish(btn){
 }
 
 // ---------- panneau Codes & réglages ----------
+function selData(){
+  const fam={};for(const [k,t] of Object.entries(TK))fam[k]=[t.f,t.l];
+  const ath=athletes().map(name=>{const a=(S.athletes||[]).find(x=>x.name===name)||{};const comps=S.comps.filter(c=>c.athlete===name),ids=new Set(comps.map(c=>c.id)),cd=Object.fromEntries(comps.map(c=>[c.id,c]));
+    return{name,lat:a.lat||"",weight:a.weight||"",comps:comps.map(c=>({id:c.id,ev:c.name,cat:c.cat,place:c.place,dur:c.dur})),fights:S.fights.filter(f=>ids.has(f.compId)).map(f=>({c:f.compId,res:f.res,lat:f.lat,ev:f.ev||[],dur:f.dur||cd[f.compId].dur}))}}).filter(a=>a.fights.length);
+  return{fam,ath}}
 function openCodes(){renderCodes();openPanel("codesPanel")}
 function renderCodes(){
   ensureCodes();const all=athletes().map(n=>S.athletes.find(a=>a.name===n));
@@ -966,10 +971,13 @@ function renderCodes(){
 async function copyTxt(t){try{await navigator.clipboard.writeText(t);toast("Copié")}catch(e){prompt("Copie ce texte :",t)}}
 function codesUI(){
   const head=$("hHist").parentNode;
-  head.insertAdjacentHTML("beforeend",`<button class="hb" id="hWord">Importer Word</button><input type="file" id="wordFile" accept=".docx" class="hide"><button class="hb" id="hCodes">Codes & réglages</button><button class="hb" id="ghPub">Publier</button>`);
+  head.insertAdjacentHTML("beforeend",`<button class="hb" id="hWord">Importer Word</button><input type="file" id="wordFile" accept=".docx" class="hide"><button class="hb" id="hCodes">Codes & réglages</button><button class="hb" id="hSel">Outil de sélection</button><button class="hb" id="ghPub">Publier</button>`);
   $("ghWho").innerHTML=`<b>Administrateur</b> · <a href="./" target="_blank">voir l'espace athlète</a> <button class="hb" id="ghOut">Se déconnecter</button>`;
   $("ghOut").onclick=()=>location.reload();
-  $("hCodes").onclick=openCodes;$("ghPub").onclick=e=>publish(e.currentTarget);
+  $("hCodes").onclick=openCodes;
+  // Outil de sélection : nouvelle page, alimentée par la base déchiffrée de cet onglet (jamais par le réseau)
+  $("hSel").onclick=()=>{const w=window.open("selection.html","jstatSel");if(!w)toast("Autorise l'ouverture des fenêtres pour ce site")};
+  window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.type!=="jstat-sel-ready"||!AD.key)return;e.source.postMessage({type:"jstat-sel-data",data:selData(),dirty:AD.dirty},location.origin)});$("ghPub").onclick=e=>publish(e.currentTarget);
   $("hWord").onclick=()=>$("wordFile").click();
   $("wordFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;toast("Lecture du document Word…");
     try{const r=await wordImportDocx(f);PREP={batch:uid("w"),label:"Word · "+f.name.replace(/\.docx$/i,""),summary:r.summary,docs:r.docs,review:r.review,placeLog:r.placeLog};renderPrep();$("prepCard").scrollIntoView({behavior:"smooth"})}
