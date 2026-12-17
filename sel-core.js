@@ -52,6 +52,14 @@ window.SELC = (function () {
     ["tBackL", "tac", "Revenir au score dans la dernière minute", "% de combats gagnés quand il est mené à 1 min de la fin", pct, 1, s => s.Trail ? s.TrailV / s.Trail : null, s => nb(s.Trail, "combat")],
     ["tTieL", "tac", "Faire la différence dans la dernière minute", "% de combats gagnés quand le score est à égalité à 1 min de la fin", pct, 1, s => s.Tie ? s.TieV / s.Tie : null, s => nb(s.Tie, "combat")],
     ["tGS", "tac", "Capacité à gagner les golden score", "% de golden score gagnés", pct, 1, s => s.GS ? s.GSV / s.GS : null, s => nb(s.GS, "combat")],
+    ["tSh1M", "tac", "Marquer le premier shido à 0-0", "% de combats où l'adversaire prend le 1er shido, à 0-0", pct, 1, s => s.N ? s.sh1M / s.N : null],
+    ["tSh1MV", "tac", "Gagner après avoir marqué le premier shido à 0-0", "% de combats gagnés quand l'adversaire prend le 1er shido à 0-0", pct, 1, s => s.sh1M ? s.sh1MV / s.sh1M : null, s => nb(s.sh1M, "combat")],
+    ["tSh1P", "tac", "Prendre le premier shido à 0-0", "% de combats où il prend le 1er shido, à 0-0 · plus bas = meilleur", pct, -1, s => s.N ? s.sh1P / s.N : null],
+    ["tSh1PV", "tac", "Gagner après avoir pris le premier shido à 0-0", "% de combats gagnés quand il prend le 1er shido à 0-0", pct, 1, s => s.sh1P ? s.sh1PV / s.sh1P : null, s => nb(s.sh1P, "combat")],
+    ["tSh2P", "tac", "Prendre 2 shidos", "% de combats où il prend au moins 2 shidos · plus bas = meilleur", pct, -1, s => s.N ? s.sh2P / s.N : null],
+    ["tSh2PV", "tac", "Gagner malgré 2 shidos pris", "% de combats gagnés quand il prend au moins 2 shidos", pct, 1, s => s.sh2P ? s.sh2PV / s.sh2P : null, s => nb(s.sh2P, "combat")],
+    ["tSh2M", "tac", "Marquer 2 shidos", "% de combats où l'adversaire prend au moins 2 shidos", pct, 1, s => s.N ? s.sh2M / s.N : null],
+    ["tSh2MV", "tac", "Gagner après avoir marqué 2 shidos", "% de combats gagnés quand l'adversaire prend au moins 2 shidos", pct, 1, s => s.sh2M ? s.sh2MV / s.sh2M : null, s => nb(s.sh2M, "combat")],
     ["tFaultN", "tac", "Pousser l'adversaire à la faute : sanctions", "sanctions marquées / combat", dec, 1, s => s.N ? s.shM / s.N : null],
     ["tFaultP", "tac", "Pousser l'adversaire à la faute : points", "points marqués sur sanctions / combat", dec, 1, s => s.N ? s.sanM / s.N : null],
     ["tAvoid", "tac", "Capacité à éviter les sanctions", "sanctions prises / combat · plus bas = meilleur", dec, -1, s => s.N ? s.shP / s.N : null],
@@ -65,16 +73,18 @@ window.SELC = (function () {
     const comps = a.comps.filter(c => (!F.ev || c.ev === F.ev) && (!F.cat || c.cat === F.cat)), ids = new Set(comps.map(c => c.id));
     const s = { N: 0, V: 0, med: comps.filter(c => ["OR", "AR", "BR"].includes(c.place)).length, ptsM: 0, ptsP: 0, scM: 0, GS: 0, GSV: 0, F1: 0, F1V: 0, F2: 0, F2V: 0, fam: { avt: 0, arr: 0, bal: 0, ctr: 0, nw: 0 }, div: 0, shP: 0, shM: 0,
       nG: 0, vG: 0, nD: 0, vD: 0, nA: 0, vA: 0, nwP: 0, tech: {}, debM: 0, debP: 0, sanM: 0, sanP: 0, minM: [0, 0, 0, 0], minP: [0, 0, 0, 0], gsM: 0, gsP: 0,
-      durT: 0, wI: 0, wID: 0, wIS: 0, w2W: 0, wH: 0, w60: 0, w120: 0, Lead: 0, LeadV: 0, Trail: 0, TrailV: 0, Tie: 0, TieV: 0 };
+      durT: 0, wI: 0, wID: 0, wIS: 0, w2W: 0, wH: 0, w60: 0, w120: 0, Lead: 0, LeadV: 0, Trail: 0, TrailV: 0, Tie: 0, TieV: 0, sh1M: 0, sh1MV: 0, sh1P: 0, sh1PV: 0, sh2P: 0, sh2PV: 0, sh2M: 0, sh2MV: 0 };
     const kinds = new Set();
     for (const f of a.fights) {
       if (!ids.has(f.c)) continue; s.N++; const win = f.res === "V"; if (win) s.V++;
       const dur = f.dur || 4, D0 = dur * 60, sh = { M: 0, P: 0 }, at = { M: 0, P: 0 }, wz = { M: 0, P: 0 };
-      let dcs = null, endE = null, gsMax = 0, first = null, gs = false, ended = false;
+      let dcs = null, endE = null, gsMax = 0, first = null, gs = false, ended = false, sh1 = null, pts0 = true;
       const seq = [...(f.ev || [])].sort((x, y) => (x.gs ? 1 : 0) - (y.gs ? 1 : 0) || (x.gs ? (x.tm || 0) - (y.tm || 0) : (y.tm || 0) - (x.tm || 0)));
       for (const e of seq) {
         let p = 0; if (e.gs) gs = true;
-        if (e.t === "S") { sh[e.s]++; if (e.s === "P") s.shP++; else s.shM++; if (sh[e.s] >= 3) p = 10 }
+        if (e.t === "S") {
+          if (!sh1 && pts0) sh1 = e.tm != null && seq.some(x => x !== e && x.t === "S" && x.s !== e.s && x.tm === e.tm && !!x.gs === !!e.gs) ? "=" : e.s;
+          sh[e.s]++; if (e.s === "P") s.shP++; else s.shM++; if (sh[e.s] >= 3) p = 10 }
         else if (e.k !== "bless") {
           if (e.t === "W") wz[e.s]++;
           // 2e waza-ari = Ippon (waza-ari awasete ippon) : il complète le score à 10 points et met fin au combat
@@ -86,6 +96,7 @@ window.SELC = (function () {
             else if (fm === "nw") s.nwP += p;
           }
         }
+        if (p) pts0 = false;
         if (p) { if (e.gs) { if (e.s === "M") s.gsM += p; else s.gsP += p } else if (e.tm != null) { const mi = Math.min(dur - 1, 3, Math.max(0, Math.floor((D0 - e.tm) / 60))); (e.s === "M" ? s.minM : s.minP)[mi] += p } }
         const fin = e.t === "I" || e.t === "H" || (e.t === "S" && p > 0) || (e.t === "W" && wz[e.s] >= 2);
         if (!dcs && e.s === "M" && fin) dcs = e;
@@ -102,6 +113,9 @@ window.SELC = (function () {
         if (!dcs.gs && dcs.tm != null) { const el = D0 - dcs.tm; if (el < 60) s.w60++; if (el < 120) s.w120++ }
       }
       if (gs) { s.GS++; if (win) s.GSV++ }
+      if (sh1 === "M") { s.sh1M++; if (win) s.sh1MV++ } else if (sh1 === "P") { s.sh1P++; if (win) s.sh1PV++ }
+      if (sh.P >= 2) { s.sh2P++; if (win) s.sh2PV++ }
+      if (sh.M >= 2) { s.sh2M++; if (win) s.sh2MV++ }
       if (first === "M") { s.F1++; if (win) s.F1V++ } else if (first === "P") { s.F2++; if (win) s.F2V++ }
       if (!ended) { if (at.M > at.P) { s.Lead++; if (win) s.LeadV++ } else if (at.M < at.P) { s.Trail++; if (win) s.TrailV++ } else { s.Tie++; if (win) s.TieV++ } }
       if (f.lat === "G") { s.nG++; if (win) s.vG++ } else if (f.lat === "A") { s.nA++; if (win) s.vA++ } else { s.nD++; if (win) s.vD++ }
@@ -157,7 +171,7 @@ window.SELC = (function () {
   // ---------- graphiques ----------
   const colOf = a => a.col || (a.team ? (a.pooledTeam ? TEAM2C : TEAMC) : COL[a.athIdx % COL.length]);
   const shortLbl = c => c[2].replace(/ \(pts \/ c\.\)/, "").replace(" / combat", "/c.").replace(/^Capacité à /, "").replace(" dans la dernière minute", " (dern. min)")
-    .replace("Pousser l'adversaire à la faute", "Faute adverse").replace("Faire la différence", "Différence").replace("gagner les golden score", "Golden score").replace(/^· /, "").replace(/^./, m => m.toUpperCase());
+    .replace("Pousser l'adversaire à la faute", "Faute adverse").replace("Faire la différence", "Différence").replace("gagner les golden score", "Golden score").replace("le premier shido à 0-0", "1er shido 0-0").replace("Gagner après avoir ", "Gagne/").replace("Gagner malgré ", "Gagne malgré ").replace(/^· /, "").replace(/^./, m => m.toUpperCase());
   function radar(A, C) {
     const W = 700, H = 380, cx = W / 2, cy = H / 2 + 6, R = 130, k = C.length; if (k < 3) return "";
     const pt = (i, r) => [cx + r * Math.sin(2 * Math.PI * i / k), cy - r * Math.cos(2 * Math.PI * i / k)];
