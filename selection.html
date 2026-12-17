@@ -57,184 +57,46 @@ td.best{background:#fff6d6;font-weight:700}thead th{border-bottom:2px solid var(
   <div class="grid2" style="gap:10px;margin-top:4px"><div><label for="fEv">Compétition</label><select id="fEv"></select></div><div><label for="fCat">Catégorie</label><select id="fCat"></select></div></div>
  </div>
  <div class="card"><h2>Critères de comparaison</h2><p class="sub">Coche les critères dans le menu, rangés par catégorie.</p>
-  <div class="dd"><button class="ddBtn" id="ddBtn"><span id="ddLbl">Choisir les critères</span><span>▾</span></button><div class="ddPanel" id="ddPanel" hidden></div></div>
-  <div class="chips" id="chips"></div>
+  <div id="crit"></div>
   <button class="go" id="go">Lancer l'analyse comparative</button>
  </div>
 </div>
 <div id="out"></div>
 </main>
+<script src="sel-core.js?v=202612162321"></script>
 <script>
-let D=null;
-const COL=["#0a5c8f","#ce1126","#d99a00","#2a9d8f"],TEAMC="#0b2a45";
-const colOf=a=>a.team?(a.nm===TEAM2?"#5f7d95":TEAMC):COL[a.athIdx];
-const CATS=[["key","Chiffres clés","#0b2a45"],["eff","Efficacité du système d'attaque","#ce1126"],["tac","Compétences tactiques","#d99a00"]];
-// critère : [id, catégorie, libellé, aide, format, sens (1 = plus haut meilleur, -1 = plus bas meilleur), calcul]
-const mmss=v=>v==null?"—":Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0"),pct=v=>v==null?"—":Math.round(v*100)+" %",dec=v=>v==null?"—":v.toFixed(1).replace(".",","),int=v=>v==null?"—":String(Math.round(v));
-const techName=k=>k==="nw"?"Ne-waza":(D.fam[k]||[0,k])[1];
-const topT=(s,i)=>s.top&&s.top[i]?s.top[i]:null;
-// critère : [id, catégorie, libellé, aide, format, sens (1 = plus haut meilleur, -1 = plus bas meilleur), calcul, nom de technique (option)]
-const CRIT=[
- ["N","key","Expérience","nombre total de combats",int,1,s=>s.N],
- ["dur","key","Durée moyenne des combats","min:s, golden score compris · indicatif",mmss,0,s=>s.N?s.durT/s.N:null],
- ["win","key","Efficacité générale","% de victoires",pct,1,s=>s.N?s.V/s.N:null],
- ["div","key","Diversité technique","techniques debout différentes ayant marqué",int,1,s=>s.div],
- ["sp0","key","Spécial (Tokui waza)","technique debout la plus efficace · pts / combat",dec,1,s=>topT(s,0)?topT(s,0)[1]/s.N:null,s=>topT(s,0)?techName(topT(s,0)[0]):""],
- ["sp1","key","1re technique complémentaire","pts / combat",dec,1,s=>topT(s,1)?topT(s,1)[1]/s.N:null,s=>topT(s,1)?techName(topT(s,1)[0]):""],
- ["sp2","key","2e technique complémentaire","pts / combat",dec,1,s=>topT(s,2)?topT(s,2)[1]/s.N:null,s=>topT(s,2)?techName(topT(s,2)[0]):""],
- ["defNw","key","Défense au sol","points pris en ne-waza / combat · plus bas = meilleur",dec,-1,s=>s.N?s.nwP/s.N:null],
- ["shM","key","Sanctions marquées / combat","shidos pris par l'adversaire",dec,1,s=>s.N?s.shM/s.N:null],
- ["shP","key","Sanctions prises / combat","plus bas = meilleur",dec,-1,s=>s.N?s.shP/s.N:null],
- ["ekD","eff","Kumikata : contre droitiers","% de victoires selon le kumikata adverse",pct,1,s=>s.nD?s.vD/s.nD:null,s=>s.nD?s.nD+" combat"+(s.nD>1?"s":""):""],
- ["ekG","eff","Kumikata : contre gauchers","% de victoires selon le kumikata adverse",pct,1,s=>s.nG?s.vG/s.nG:null,s=>s.nG?s.nG+" combat"+(s.nG>1?"s":""):""],
- ["ekA","eff","Kumikata : contre ambidextres","% de victoires selon le kumikata adverse",pct,1,s=>s.nA?s.vA/s.nA:null,s=>s.nA?s.nA+" combat"+(s.nA>1?"s":""):""],
- ["offDeb","eff","Efficacité offensive debout","points marqués debout / combat",dec,1,s=>s.N?s.debM/s.N:null],
- ["defDeb","eff","Efficacité défensive debout","points pris debout / combat · plus bas = meilleur",dec,-1,s=>s.N?s.debP/s.N:null],
- ["offSol","eff","Efficacité offensive au sol","points marqués au sol / combat",dec,1,s=>s.N?s.fam.nw/s.N:null],
- ["defSol","eff","Efficacité défensive au sol","points pris au sol / combat · plus bas = meilleur",dec,-1,s=>s.N?s.nwP/s.N:null],
- ["offSan","eff","Efficacité offensive sur sanction","points obtenus par les sanctions adverses / combat",dec,1,s=>s.N?s.sanM/s.N:null],
- ["defSan","eff","Efficacité défensive sur sanction","points concédés par ses sanctions / combat · plus bas = meilleur",dec,-1,s=>s.N?s.sanP/s.N:null],
- ["wIpp","eff","S'imposer par Ippon","% de combats gagnés par Ippon (2 waza-ari compris)",pct,1,s=>s.N?s.wI/s.N:null],
- ["wIppV","eff","Part des victoires par Ippon","% des victoires obtenues par Ippon (2 waza-ari compris)",pct,1,s=>s.V?s.wI/s.V:null,s=>s.V?s.V+" victoire"+(s.V>1?"s":""):""],
- ["wIppD","eff","S'imposer par Ippon debout","% de combats gagnés par Ippon debout (2 waza-ari compris)",pct,1,s=>s.N?s.wID/s.N:null],
- ["wIppS","eff","S'imposer par Ippon au sol","% de combats gagnés par Ippon au sol (2 waza-ari compris)",pct,1,s=>s.N?s.wIS/s.N:null],
- ["w2W","eff","· dont par deux waza-ari","% de combats gagnés par 2 waza-ari (waza-ari awasete ippon)",pct,1,s=>s.N?s.w2W/s.N:null],
- ["wHan","eff","S'imposer grâce aux sanctions","% de combats gagnés par hansoku-make (direct ou 3e shido)",pct,1,s=>s.N?s.wH/s.N:null],
- ["wFast1","eff","S'imposer rapidement : moins d'1 min","% de combats gagnés en moins d'1 min : Ippon, 2 waza-ari, 3 shidos ou hansoku-make",pct,1,s=>s.N?s.w60/s.N:null],
- ["wFast2","eff","S'imposer rapidement : moins de 2 min","% de combats gagnés en moins de 2 min : Ippon, 2 waza-ari, 3 shidos ou hansoku-make",pct,1,s=>s.N?s.w120/s.N:null],
- ["tOpen","tac","Capacité à ouvrir le score","% de combats où il marque en premier",pct,1,s=>s.N?s.F1/s.N:null],
- ["tKeep","tac","Capacité à conserver le score","% de combats gagnés quand il marque en premier",pct,1,s=>s.F1?s.F1V/s.F1:null,s=>s.F1?s.F1+" combat"+(s.F1>1?"s":""):""],
- ["tKeepL","tac","Conserver le score dans la dernière minute","% de combats gagnés quand il mène à 1 min de la fin",pct,1,s=>s.Lead?s.LeadV/s.Lead:null,s=>s.Lead?s.Lead+" combat"+(s.Lead>1?"s":""):""],
- ["tBack","tac","Capacité à revenir au score","% de combats gagnés quand l'adversaire marque en premier",pct,1,s=>s.F2?s.F2V/s.F2:null,s=>s.F2?s.F2+" combat"+(s.F2>1?"s":""):""],
- ["tBackL","tac","Revenir au score dans la dernière minute","% de combats gagnés quand il est mené à 1 min de la fin",pct,1,s=>s.Trail?s.TrailV/s.Trail:null,s=>s.Trail?s.Trail+" combat"+(s.Trail>1?"s":""):""],
- ["tTieL","tac","Faire la différence dans la dernière minute","% de combats gagnés quand le score est à égalité à 1 min de la fin",pct,1,s=>s.Tie?s.TieV/s.Tie:null,s=>s.Tie?s.Tie+" combat"+(s.Tie>1?"s":""):""],
- ["tGS","tac","Capacité à gagner les golden score","% de golden score gagnés",pct,1,s=>s.GS?s.GSV/s.GS:null,s=>s.GS?s.GS+" combat"+(s.GS>1?"s":""):""],
- ["tFaultN","tac","Pousser l'adversaire à la faute : sanctions","sanctions marquées / combat",dec,1,s=>s.N?s.shM/s.N:null],
- ["tFaultP","tac","Pousser l'adversaire à la faute : points","points marqués sur sanctions / combat",dec,1,s=>s.N?s.sanM/s.N:null],
- ["tAvoid","tac","Capacité à éviter les sanctions","sanctions prises / combat · plus bas = meilleur",dec,-1,s=>s.N?s.shP/s.N:null],
- ["rythme","tac","Rythme du combat","points marqués et pris par minute de combat (graphiques)",null,0,s=>null],
-];
-const TEAM="Toute l'équipe (moyenne des athlètes)",TEAM2="Toute l'équipe (cumul des combats)",isTeam=nm=>nm===TEAM||nm===TEAM2;
-const curve=(s,side)=>{const m=side==="M"?s.minM:s.minP,g=side==="M"?s.gsM:s.gsP;if(!s.N)return null;return[0,m[0]/s.N,m[1]/s.N,m[2]/s.N,m[3]/s.N,g/s.N]};
-let n=4,sel=[TEAM,"Jade POPOFF","Lukas CHENE","Rahiti REIA"],chosen=new Set(["N","dur","win","div","sp0","sp1","sp2","defNw","shM","shP"]);
-const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function stats(a){const ev=$("fEv").value,cat=$("fCat").value;
- const comps=a.comps.filter(c=>(!ev||c.ev===ev)&&(!cat||c.cat===cat)),ids=new Set(comps.map(c=>c.id));
- const s={N:0,V:0,med:comps.filter(c=>["OR","AR","BR"].includes(c.place)).length,ptsM:0,ptsP:0,Vipp:0,scM:0,GS:0,GSV:0,F1:0,F1V:0,fam:{avt:0,arr:0,bal:0,ctr:0,nw:0},div:0,shP:0,shM:0,last:0,nG:0,vG:0,nD:0,vD:0,nA:0,vA:0,nwP:0,tech:{},debM:0,debP:0,sanM:0,sanP:0,minM:[0,0,0,0],w2W:0,durT:0,wI:0,wID:0,wIS:0,wH:0,w60:0,w120:0,F2:0,F2V:0,Lead:0,LeadV:0,Trail:0,TrailV:0,Tie:0,TieV:0,minP:[0,0,0,0],n4:0,gsM:0,gsP:0,pD:0,pG:0,pA:0};const kinds=new Set();
- for(const f of a.fights){if(!ids.has(f.c))continue;s.N++;const win=f.res==="V";if(win)s.V++;
-  const sh={M:0,P:0},at={M:0,P:0};let dec=null,endE=null,gsMax=0,wz={M:0,P:0},first=null,ipp=false,gs=false,fp=0,ended=false;
-  const seq=[...f.ev].sort((x,y)=>(x.gs?1:0)-(y.gs?1:0)||(x.gs?(x.tm||0)-(y.tm||0):(y.tm||0)-(x.tm||0)));
-  for(const e of seq){let p=0;if(e.gs)gs=true;
-   if(e.t==="S"){sh[e.s]++;if(e.s==="P")s.shP++;else s.shM++;if(sh[e.s]>=3){p=10;if(e.s==="M")ipp=true}}
-   else if(e.k!=="bless"){if(e.t==="W")wz[e.s]++;
-    // 2e waza-ari = Ippon (waza-ari awasete ippon) : il complète le score à 10 points et met fin au combat
-    p=e.t==="W"&&wz[e.s]===2?3:({I:10,W:7,Y:5,H:10}[e.t]||0);if(e.s==="M"&&(e.t==="I"||e.t==="H"||(e.t==="W"&&wz[e.s]===2)))ipp=true;
-    if(e.t!=="H"){if(!first&&p)first=e.s;if(e.s==="M"){s.scM++;const fm=(D.fam[e.k]||["aut"])[0];if(fm in s.fam)s.fam[fm]+=p;if(["avt","arr","bal","ctr"].includes(fm)){kinds.add(e.k);s.tech[e.k]=(s.tech[e.k]||0)+p}}else if((D.fam[e.k]||[])[0]==="nw")s.nwP+=p}}
-   if(p){if(e.gs){if(e.s==="M")s.gsM+=p;else s.gsP+=p}else if(e.tm!=null){const mi=Math.min((f.dur||4)-1,Math.max(0,Math.floor(((f.dur||4)*60-e.tm)/60)));(e.s==="M"?s.minM:s.minP)[mi]+=p}}
-   const fin=(e.t==="I"||e.t==="H"||(e.t==="S"&&p)||(e.t==="W"&&wz[e.s]>=2));
-   if(!dec&&e.s==="M"&&fin)dec=e;
-   if(!endE&&(fin||e.k==="bless"))endE=e;if(e.gs&&e.tm!=null)gsMax=Math.max(gsMax,e.tm);
-   if(p&&!e.gs&&e.tm!=null&&e.tm>60)at[e.s]+=p;if(fin&&!e.gs&&e.tm!=null&&e.tm>60)ended=true;
-   const san=e.t==="S"||e.t==="H",sol=!san&&(D.fam[e.k]||[])[0]==="nw",deb=!san&&!sol&&e.k!=="bless";
-   if(e.s==="M"){s.ptsM+=p;fp+=p;if(!e.gs&&e.tm!=null&&e.tm<=60)s.last+=p;if(san)s.sanM+=p;if(deb)s.debM+=p}else{s.ptsP+=p;if(deb)s.debP+=p;if(san)s.sanP+=p}}
-  if((f.dur||4)>=4)s.n4++;
-  {const D0=(f.dur||4)*60;s.durT+=endE&&endE.tm!=null?(endE.gs?D0+endE.tm:D0-endE.tm):D0+(gs?gsMax:0)}
-  if(win&&dec){if(dec.t==="I"||dec.t==="W"){s.wI++;if((D.fam[dec.k]||[])[0]==="nw")s.wIS++;else s.wID++;if(dec.t==="W")s.w2W++}else s.wH++;
-   if(!dec.gs&&dec.tm!=null){const el=(f.dur||4)*60-dec.tm;if(el<60)s.w60++;if(el<120)s.w120++}}if(win&&ipp)s.Vipp++;if(gs){s.GS++;if(win)s.GSV++}if(first==="M"){s.F1++;if(win)s.F1V++}else if(first==="P"){s.F2++;if(win)s.F2V++}
-  if(!ended){if(at.M>at.P){s.Lead++;if(win)s.LeadV++}else if(at.M<at.P){s.Trail++;if(win)s.TrailV++}else{s.Tie++;if(win)s.TieV++}}
-  if(f.lat==="G"){s.nG++;s.pG+=fp;if(win)s.vG++}else if(f.lat==="A"){s.nA++;s.pA+=fp;if(win)s.vA++}else{s.nD++;s.pD+=fp;if(win)s.vD++}}
- s.div=kinds.size;s.top=Object.entries(s.tech).sort((x,y)=>y[1]-x[1]);return s}
+const {TEAM,TEAM2,COL,TEAMC,TEAM2C}=SELC,isTeam=nm=>nm===TEAM||nm===TEAM2;
+const $=id=>document.getElementById(id),esc=SELC.esc;
+let D=null,n=4,sel=[TEAM],chosen=new Set(["N","dur","win","div","sp0","sp1","sp2","defNw","shM","shP"]);
 function renderSel(){
  document.querySelectorAll("#nSeg button").forEach(b=>b.classList.toggle("on",+b.dataset.n===n));
- $("aths").style.setProperty("--n",n);
- let ki=0;const cs=Array.from({length:n},(_,i)=>sel[i]===TEAM?TEAMC:sel[i]===TEAM2?"#5f7d95":COL[ki++]);
+ let ki=0;const cs=Array.from({length:n},(_,i)=>sel[i]===TEAM?TEAMC:sel[i]===TEAM2?TEAM2C:COL[ki++%4]);
  $("aths").innerHTML=Array.from({length:n},(_,i)=>`<div class="athSel" style="--c:${cs[i]}"><label for="a${i}">Athlète ${i+1}</label><select id="a${i}" data-i="${i}"><option ${sel[i]===TEAM?"selected":""}>${TEAM}</option><option ${sel[i]===TEAM2?"selected":""}>${TEAM2}</option>${D.ath.map(a=>`<option ${a.name===sel[i]?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>`).join("");
 }
-function renderDD(){
- $("ddPanel").innerHTML=CATS.map(([c,l,gc])=>{const items=CRIT.filter(x=>x[1]===c);const all=items.every(x=>chosen.has(x[0]));
-  return `<div class="grp" style="--gc:${gc}"><label class="grpH"><input type="checkbox" data-cat="${c}" ${all?"checked":""}><span class="dot"></span>${l}</label>${items.map(x=>`<label class="opt"><input type="checkbox" data-c="${x[0]}" ${chosen.has(x[0])?"checked":""}>${x[2]}${x[3]?`<small>${x[3]}</small>`:""}</label>`).join("")}</div>`}).join("");
- $("ddLbl").textContent=chosen.size?`${chosen.size} critère${chosen.size>1?"s":""} choisi${chosen.size>1?"s":""}`:"Choisir les critères";
- $("chips").innerHTML=CRIT.filter(x=>chosen.has(x[0])).map(x=>`<span class="chip" style="--gc:${CATS.find(c=>c[0]===x[1])[2]}">${x[2]}</span>`).join("");
-}
-function radar(A,C){const W=700,H=380,cx=W/2,cy=H/2+6,R=130,k=C.length;if(k<3)return"";
- const pt=(i,r)=>[cx+r*Math.sin(2*Math.PI*i/k),cy-r*Math.cos(2*Math.PI*i/k)];
- let g="";for(const f of[.25,.5,.75,1])g+=`<polygon points="${C.map((_,i)=>pt(i,R*f).join(",")).join(" ")}" fill="none" stroke="#e7e3e0"/>`;
- C.forEach((c,i)=>{const[x,y]=pt(i,R);const[lx,ly]=pt(i,R+20);g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#e7e3e0"/><text x="${lx}" y="${ly}" font-size="11" text-anchor="${Math.abs(lx-cx)<8?"middle":lx>cx?"start":"end"}" dominant-baseline="middle" fill="#66616c">${esc(c[2].replace(/ \(pts \/ c\.\)/,"").replace(" / combat","/c.").replace("% combats où il marque en 1er","Marque en 1er").replace("% victoires après avoir marqué en 1er","Gagne après 1er score").replace(/^Capacité à /,"").replace(" dans la dernière minute"," (dern. min)").replace("Pousser l'adversaire à la faute","Faute adverse").replace("Faire la différence","Différence").replace("gagner les golden score","Golden score").replace(/^./,m=>m.toUpperCase()))}</text>`});
- A.forEach((a,j)=>{const ps=C.map((c,i)=>{const vs=A.map(b=>b.v[c[0]]).filter(v=>v!=null);let r=0;const v=a.v[c[0]];
-   if(v!=null&&vs.length){const mx=Math.max(...vs),mn=Math.min(...vs);r=c[5]>=0?(mx?v/mx:0):(v===0?1:(mn/v))}return pt(i,R*Math.max(.04,r)).join(",")}).join(" ");
-  g+=`<polygon points="${ps}" fill="${a.team?"none":colOf(a)+"22"}" stroke="${colOf(a)}" stroke-width="2.5" ${a.team?'stroke-dasharray="6 4"':""}/>`});
- return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:640px;display:block;margin:auto" role="img" aria-label="Radar comparatif">${g}</svg><p class="note" style="text-align:center">Chaque axe : 100 % = le meilleur des athlètes comparés sur ce critère.</p>`}
-const XL=["Min 0","Min 1","Min 2","Min 3","Min 4","GS"];
-function areaChart(series,title,base,ymax){ // series: [{nm,c,vals,team,fill}]
- const W=560,H=280,L=46,R=14,T=34,B=34,iw=W-L-R,ih=H-T-B,x=i=>L+iw*i/5,y=v=>T+ih*(1-v/ymax);
- const step=ymax<=1?.25:ymax<=3?.5:1;let g=`<text x="${L}" y="20" font-size="15" font-weight="700" fill="${base}" font-family="Barlow Condensed,sans-serif">${title}</text>`;
- for(let v=0;v<=ymax+1e-9;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#ece8e4"/><text x="${L-6}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="#66616c">${String(+v.toFixed(2)).replace(".",",")}</text>`;
- XL.forEach((l,i)=>g+=`<text x="${x(i)}" y="${H-12}" font-size="11" font-weight="600" text-anchor="middle" fill="#1b1a1f">${l}</text>`);
- g+=`<text transform="translate(12 ${T+ih/2}) rotate(-90)" font-size="10" text-anchor="middle" fill="#66616c">points / combat</text>`;
- series.forEach((sr,j)=>{if(!sr.vals)return;const pts=sr.vals.map((v,i)=>`${x(i)},${y(v)}`).join(" ");const id="gr"+Math.random().toString(36).slice(2);
-  if(sr.fill)g+=`<defs><linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="${sr.fill}" stop-opacity=".18"/><stop offset="1" stop-color="${sr.fill}" stop-opacity=".9"/></linearGradient></defs><polygon points="${x(0)},${y(0)} ${pts} ${x(5)},${y(0)}" fill="url(#${id})" stroke="#1b1a1f" stroke-width="1"/>`;
-  else g+=`<polyline points="${pts}" fill="none" stroke="${sr.c}" stroke-width="${sr.team?2.2:2.6}" ${sr.team?'stroke-dasharray="6 4"':""}/>`+sr.vals.map((v,i)=>i?`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${sr.c}"/>`:"").join("")});
- return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(title)}">${g}</svg>`}
-function rythme(A){
- const mx=k=>{const m=Math.max(...A.flatMap(a=>a[k]||[0]));return m<=1?1:m<=2.5?2.5:Math.ceil(m)};
- const yM=mx("cM"),yP=mx("cP"),T=A.find(a=>a.team),TT=A.filter(a=>a.team);
- const all=k=>A.map(a=>({nm:a.nm,c:colOf(a),vals:a[k],team:a.team}));
- const leg=`<div class="legend">${A.map(a=>`<span style="--c:${colOf(a)}"><i style="${a.team?"background:repeating-linear-gradient(90deg,"+colOf(a)+" 0 5px,transparent 5px 8px)":""}"></i>${esc(a.nm)}</span>`).join("")}</div>`;
- const fiches=A.filter(a=>!a.team).map(a=>`<div class="ficheR"><h3>${esc(a.nm)}</h3><div class="grid2" style="gap:8px">${areaChart([{fill:"#2fa84f",vals:a.cM,nm:a.nm},...TT.map(t=>({c:colOf(t),vals:t.cM,team:1}))],"Points marqués","#ce1126",yM)}${areaChart([{fill:"#ce1126",vals:a.cP,nm:a.nm},...TT.map(t=>({c:colOf(t),vals:t.cP,team:1}))],"Points pris","#ce1126",yP)}</div></div>`).join("");
- return`<div class="card"><h2>Rythme des combats</h2><p class="sub">Points marqués et pris par combat, minute par minute du temps réglementaire, puis au golden score. Toutes les valeurs sont divisées par le nombre total de combats (Min 4 n'existe que sur les combats de 4 minutes).</p>${leg}
- <div class="grid2">${areaChart(all("cM"),"Comparaison · points marqués","#13834a",yM)}${areaChart(all("cP"),"Comparaison · points pris","#ce1126",yP)}</div>
- <h3 style="margin:16px 0 4px">Fiche par athlète${T?" · comparée à l'équipe (pointillés)":""}</h3>${fiches}</div>`}
 function analyse(){
- const one=a=>{const s=stats(a);return{s,cM:curve(s,"M"),cP:curve(s,"P"),v:Object.fromEntries(CRIT.map(c=>[c[0],c[6](s)])),t:Object.fromEntries(CRIT.filter(c=>c[7]).map(c=>[c[0],c[7](s)]))}};
- const team=()=>{const L=D.ath.map(one).filter(x=>x.s.N>0);const v={},t={};
-  for(const c of CRIT){if(/^sp/.test(c[0]))continue;const xs=L.map(x=>x.v[c[0]]).filter(x=>x!=null);v[c[0]]=xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null}
-  // spécial de l'équipe : techniques cumulées sur tous les combats de l'équipe
-  const tech={};let N=0;for(const x of L){N+=x.s.N;for(const [k,p] of Object.entries(x.s.tech))tech[k]=(tech[k]||0)+p}
-  const top=Object.entries(tech).sort((a,b)=>b[1]-a[1]);[0,1,2].forEach(i=>{v["sp"+i]=top[i]?top[i][1]/N:null;t["sp"+i]=top[i]?techName(top[i][0]):""});
-  const avgC=k=>[0,1,2,3,4,5].map(i=>L.reduce((a,x)=>a+(x[k]?x[k][i]:0),0)/L.length);
-  return{s:{N:Math.round(N/L.length),nAth:L.length},v,t,cM:avgC("cM"),cP:avgC("cP")}};
- const pooled=()=>{const L=D.ath.filter(a=>stats(a).N>0);const P=one({name:TEAM2,comps:L.flatMap(a=>a.comps),fights:L.flatMap(a=>a.fights)});P.v.N=P.s.N/L.length;P.s={...P.s,nAth:L.length,pooled:1};return P};
- let k=0;const A=sel.slice(0,n).map((nm,i)=>Object.assign({nm,i,team:isTeam(nm),athIdx:isTeam(nm)?-1:k++},nm===TEAM?team():nm===TEAM2?pooled():one(D.ath.find(x=>x.name===nm))));
- const T=A.find(a=>a.team);
- const delta=(a,c)=>{if(!T||a.team)return"";const v=a.v[c[0]],t=T.v[c[0]];if(v==null||t==null)return"";const d=v-t;if(Math.abs(d)<1e-9)return` <span class="dlt">=</span>`;
-  if(c[4]===mmss){const m=Math.round(Math.abs(d));return m?` <span class="dlt">${d>0?"+":"−"}${mmss(m)}</span>`:` <span class="dlt">=</span>`}
-  const good=(d>0)===(c[5]>0);const mag=c[4]===pct?Math.round(Math.abs(d)*100):c[4]===int?Math.round(Math.abs(d)):Math.round(Math.abs(d)*10)/10;if(!mag)return` <span class="dlt">=</span>`;
-  const txt=(d>0?"+":"−")+(c[4]===pct?mag+" pts":c[4]===int?mag:mag.toFixed(1).replace(".",","));return` <span class="dlt ${good?"up":"down"}">${txt}</span>`};
- const wantR=chosen.has("rythme");const C=CRIT.filter(c=>chosen.has(c[0])&&c[4]);if(!C.length&&!wantR){$("out").innerHTML='<div class="card">Choisis au moins un critère.</div>';return}
- const best=c=>{if(!c[5])return null;const vs=A.filter(a=>!a.team).map(a=>a.v[c[0]]).filter(v=>v!=null);if(!vs.length)return null;return c[5]>0?Math.max(...vs):Math.min(...vs)};
- const leg=`<div class="legend">${A.map(a=>`<span style="--c:${colOf(a)}"><i></i>${esc(a.nm)} <span class="note">(${a.team?(a.s.pooled?`${a.s.N} combats de ${a.s.nAth} athlètes`:`${a.s.nAth} athlètes, chacun compte pour un`):a.s.N+" combats"})</span></span>`).join("")}</div>`;
- let bars="";for(const [c,l,gc] of CATS){const cc=C.filter(x=>x[1]===c);if(!cc.length)continue;
-  bars+=`<div class="catBlock"><div class="catT" style="--gc:${gc}"><span class="dot"></span><h3>${l}</h3></div>`+cc.map(x=>{const b=best(x);const mx=Math.max(...A.map(a=>a.v[x[0]]||0))||1;
-   return `<div class="crit"><div class="nm">${x[2]}${x[3]?`<small>${x[3]}</small>`:""}</div><div class="bars">${A.map(a=>{const v=a.v[x[0]];return`<div class="bar ${a.team?"team":""} ${!a.team&&v!=null&&v===b?"best":""}" style="--c:${colOf(a)}">${(()=>{const w=v==null?0:Math.max(2,100*(x[4]===pct?v:v/mx)),lab=a.t&&a.t[x[0]];return`<div class="tr"><div class="fl" style="width:${w}%"></div>${lab?`<span class="tn ${w<30?"out":""}" style="left:${w<30?`calc(${w}% + 6px)`:"8px"}">${esc(lab)}</span>`:""}</div>`})()}<div class="v">${x[4](v)}${delta(a,x)}</div></div>`}).join("")}</div></div>`}).join("")+`</div>`}
- const tab=`<table><thead><tr><th>Critère</th>${A.map(a=>`<th style="color:${colOf(a)}">${esc(a.nm)}</th>`).join("")}</tr></thead><tbody>${C.map(x=>{const b=best(x);return`<tr><td>${x[2]}</td>${A.map(a=>{const v=a.v[x[0]];return`<td class="${v!=null&&v===b?"best":""}">${a.t&&a.t[x[0]]?`<span class="note">${esc(a.t[x[0]])}</span> `:""}${x[4](v)}${delta(a,x)}</td>`}).join("")}</tr>`}).join("")}</tbody></table>`;
- const strong=`<div class="strong">${A.filter(a=>!a.team).map(a=>{const w=C.filter(x=>{const b=best(x);return a.v[x[0]]!=null&&a.v[x[0]]===b}).map(x=>x[2]);return`<div style="--c:${colOf(a)}"><b>${esc(a.nm)}</b>${w.length?`<span class="note">Meilleur sur ${w.length} critère${w.length>1?"s":""} sur ${C.length}</span><ul>${w.map(t=>`<li>${t}</li>`).join("")}</ul>`:`<span class="note">Pas en tête sur les critères choisis.</span>`}</div>`}).join("")}</div>`;
- const ry=wantR?rythme(A):"";
- if(!C.length){$("out").innerHTML=`<div class="card"><h2>Analyse comparative</h2>${leg}</div>`+ry;return}
- $("out").innerHTML=`<div class="card"><h2>Analyse comparative</h2>${leg}<div class="grid2" style="margin-top:10px"><div>${C.length<=10?(radar(A,C)||'<p class="note">Le radar apparaît à partir de 3 critères.</p>'):CATS.map(([c,l])=>{const cc=C.filter(x=>x[1]===c);return cc.length>=3?`<h3 style="text-align:center;margin-top:8px">${l}</h3>`+radar(A,cc):""}).join("")||'<p class="note">Choisis au moins 3 critères d\'une même catégorie pour le radar.</p>'}</div><div><h3 style="margin-bottom:8px">Points forts</h3>${strong}</div></div></div>
- <div class="card"><h2>Critère par critère</h2><p class="sub">★ = meilleure valeur parmi les athlètes comparés${T?` · en vert / rouge : écart avec « ${esc(T.nm)} » (barres hachurées)`:""}.</p>${bars}</div>
- ${ry}<div class="card"><h2>Tableau récapitulatif</h2>${tab}</div>`;
+ const F={ev:$("fEv").value,cat:$("fCat").value};let k=0;
+ const A=sel.slice(0,n).map((nm,i)=>{const team=isTeam(nm);const p=nm===TEAM?SELC.team(F):nm===TEAM2?SELC.pooled(F):SELC.one(D.ath.find(x=>x.name===nm),F);
+   return p&&Object.assign({nm,team,pooledTeam:nm===TEAM2,athIdx:team?-1:k++},p)}).filter(Boolean);
+ $("out").innerHTML=SELC.render(A,chosen);
 }
 function start(){
-// filtres
-const evs=[...new Set(D.ath.flatMap(a=>a.comps.map(c=>c.ev)))],cats=[...new Set(D.ath.flatMap(a=>a.comps.map(c=>c.cat)))];
-$("fEv").innerHTML='<option value="">Toutes les compétitions</option>'+evs.map(e=>`<option>${esc(e)}</option>`).join("");
-$("fCat").innerHTML='<option value="">Toutes les catégories</option>'+cats.map(e=>`<option>${esc(e)}</option>`).join("");
-$("nSeg").onclick=e=>{const b=e.target.closest("button");if(b){n=+b.dataset.n;renderSel();analyse()}};
-$("aths").onchange=e=>{sel[+e.target.dataset.i]=e.target.value;renderSel();analyse()};
-$("fEv").onchange=$("fCat").onchange=analyse;
-$("ddBtn").onclick=()=>{$("ddPanel").hidden=!$("ddPanel").hidden};
-document.addEventListener("click",e=>{if(!e.target.closest(".dd"))$("ddPanel").hidden=true});
-$("ddPanel").onchange=e=>{const t=e.target;if(t.dataset.cat){CRIT.filter(x=>x[1]===t.dataset.cat).forEach(x=>t.checked?chosen.add(x[0]):chosen.delete(x[0]))}else if(t.dataset.c){t.checked?chosen.add(t.dataset.c):chosen.delete(t.dataset.c)}renderDD()};
-$("go").onclick=()=>{$("ddPanel").hidden=true;analyse();$("out").scrollIntoView({behavior:"smooth"})};
-renderSel();renderDD();analyse();
+ const evs=[...new Set(D.ath.flatMap(a=>a.comps.map(c=>c.ev)))],cats=[...new Set(D.ath.flatMap(a=>a.comps.map(c=>c.cat)))];
+ $("fEv").innerHTML='<option value="">Toutes les compétitions</option>'+evs.map(e=>`<option>${esc(e)}</option>`).join("");
+ $("fCat").innerHTML='<option value="">Toutes les catégories</option>'+cats.map(e=>`<option>${esc(e)}</option>`).join("");
+ $("nSeg").onclick=e=>{const b=e.target.closest("button");if(b){n=+b.dataset.n;renderSel();analyse()}};
+ $("aths").onchange=e=>{sel[+e.target.dataset.i]=e.target.value;renderSel();analyse()};
+ $("fEv").onchange=$("fCat").onchange=analyse;
+ const m=SELC.menu($("crit"),chosen);
+ $("go").onclick=()=>{m.close();analyse();$("out").scrollIntoView({behavior:"smooth"})};
+ renderSel();analyse();
 }
 // Les données viennent de l'espace entraîneur (onglet qui a ouvert cette page) : rien n'est lu en ligne.
 const opener=window.opener;
 $("back").onclick=()=>{if(opener&&!opener.closed){opener.focus();window.close()}else location.href="admin.html"};
 window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.type!=="jstat-sel-data")return;
-  const first=!D;D=e.data.data;
-  if(!D.ath.some(a=>a.name===sel[1]))sel=[TEAM,...D.ath.slice(0,3).map(a=>a.name)];
-  $("src").textContent=`Données de l'espace entraîneur : ${D.ath.length} athlètes, ${D.ath.reduce((n,a)=>n+a.fights.length,0)} combats${e.data.dirty?" (y compris les modifications non publiées)":""}. Mis à jour le ${new Date().toLocaleString("fr-FR")}.`;
+  const first=!D;D=e.data.data;SELC.setData(D);
+  if(sel.length<2||!D.ath.some(a=>a.name===sel[1]))sel=[TEAM,...D.ath.slice(0,3).map(a=>a.name)];
+  $("src").textContent=`Données de l'espace entraîneur : ${D.ath.length} athlètes, ${D.ath.reduce((t,a)=>t+a.fights.length,0)} combats${e.data.dirty?" (y compris les modifications non publiées)":""}. Mis à jour le ${new Date().toLocaleString("fr-FR")}.`;
   if(first)start();else{renderSel();analyse()}});
 if(opener&&!opener.closed)opener.postMessage({type:"jstat-sel-ready"},location.origin);
 else{$("src").innerHTML='Ouvre cet outil depuis l\'<a href="admin.html">espace entraîneur</a> (bouton « Outil de sélection ») : il utilise la base déchiffrée de l\'administrateur.';document.querySelector(".grid2").style.display="none"}

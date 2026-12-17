@@ -242,7 +242,11 @@ function renderStats(){
   const rd=radarData(R),teamAx=radarMode==="fam"&&C&&C.fam?RADAR_FAM.map(([k])=>eqF(k,"m")):null;
   const choices=cmpChoices();
   const sel=`<select id="cmpSel" aria-label="Comparer à" style="width:auto"><option value="auto" ${cmpMode==="auto"?"selected":""}>Comparer : automatique</option>${choices.map(([k,v])=>`<option value="${k}" ${cmpMode===k?"selected":""}>Comparer : ${esc(v.label)}</option>`).join("")}<option value="none" ${cmpMode==="none"?"selected":""}>Sans comparaison</option></select>`;
-  $("v-stats").innerHTML=`<div class="exp"><span class="note">${esc(R.scope)}</span><span style="display:flex;gap:8px;flex-wrap:wrap">${sel}<button id="xXlsx">Exporter Excel</button><button id="xPdf">Exporter PDF</button></span></div>
+  $("v-stats").innerHTML=`<div class="exp"><span class="note">${esc(R.scope)}</span><span style="display:flex;gap:8px;flex-wrap:wrap">${sel}${GH_MODE==="athlete"?`<span class="xmenu"><button id="xMenu" aria-haspopup="true" aria-expanded="false">Exporter ▾</button><span class="xmenuP" id="xMenuP" hidden><button id="xSyn">Exporter la synthèse statistique</button><button id="xInd">Exporter les données individualisées</button></span></span>`:`<button id="xXlsx">Exporter Excel</button><button id="xPdf">Exporter PDF</button>`}</span></div>
+  ${GH_MODE==="athlete"?`<div id="ixWrap" class="card" hidden style="margin-bottom:16px"><div class="noprint"><div class="compH"><div><h2>Exporter mes données individualisées</h2><p class="sub">Choisis les rubriques et les critères. Chaque chiffre est comparé à la moyenne de toute l'équipe.</p></div><button id="ixClose">Fermer</button></div>
+    <div class="row"><div><label for="ixEv">Compétition</label><select id="ixEv"></select></div><div><label for="ixCat">Catégorie</label><select id="ixCat"></select></div></div>
+    <label>Critères</label><div id="ixMenu"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="primary" id="ixGo">Afficher l'analyse</button><button id="ixPdf" disabled>Télécharger en PDF</button></div></div>
+    <div id="ixOut" style="margin-top:14px"></div></div><div id="profil" style="margin-bottom:16px"></div>`:""}
   <div class="grid">
   <div class="card wide"><h2>À retenir</h2><p class="sub">Lecture rapide. Le taux de victoire global sert de référence : <b>${fp(gv)}</b>${C&&C.win!=null?` (${esc(C.short)} : ${fp(C.win)})`:""}.</p>
    <div class="ins">${R.ins.map(i=>`<div class="in ${i.tone}"><b>${esc(i.big)}</b><span>${esc(i.txt)}</span></div>`).join("")}</div></div>
@@ -275,6 +279,7 @@ function renderStats(){
     <div><label for="rfNewK">Ajouter une technique</label><select id="rfNewK"><option value="">—</option>${[["nw",TK.nw.l,"nw"]].concat(TECH.filter(t=>t[2]!=="san"&&t[2]!=="nw")).filter(t=>!(REF&&REF.tech&&(t[0] in REF.tech))).map(t=>`<option value="${t[0]}">${t[1]}</option>`).join("")}</select></div><div><label for="rfNewV">Valeur</label><input id="rfNewV" inputmode="decimal"></div></div>
    <button class="primary" id="rfSave">Enregistrer la référence</button> <span class="note">Laisse vide ce que tu ne connais pas.</span></details>
   </div>`;
+  if(GH_MODE==="athlete")athleteExtras();
 }
 // ---------- exports ----------
 const libs={};
@@ -848,7 +853,7 @@ function ghLogin({title,sub,label,type,btn,onSubmit,extra}){
 }
 
 // ================== ESPACE ATHLÈTE ==================
-let TEAM_PRE=null;
+let TEAM_PRE=null,SEL_TEAM=null;
 async function athleteBoot(){
   document.body.classList.add("ro");mode="local";
   const open=async code=>{
@@ -857,7 +862,7 @@ async function athleteBoot(){
     try{box=await fetchJSON(file)}catch(x){throw new Error(x.status===404?"Code inconnu. Vérifie-le ou demande-le à ton entraîneur.":"Connexion impossible, réessaie dans un instant.")}
     let B;try{B=await unseal(key,box)}catch(x){throw new Error("Code inconnu. Vérifie-le ou demande-le à ton entraîneur.")}
     S={athletes:[B.ath],events:B.events||[],techs:B.techs||[],comps:B.comps||[],fights:B.fights||[],imports:[]};setTechs(S.techs);
-    REF=B.ref||null;TEAM_PRE=B.team||null;F={ath:B.ath.name,cat:"",comp:""};
+    REF=B.ref||null;TEAM_PRE=B.team||null;SEL_TEAM=B.selTeam||null;F={ath:B.ath.name,cat:"",comp:""};
     try{sessionStorage.setItem("jstat-code",code)}catch(e){}
     $("ghWho").innerHTML=`<b>${esc(B.ath.name)}</b> · données du ${esc(fdt(B.updated))} <button class="hb" id="ghOut">Se déconnecter</button>`;
     $("ghOut").onclick=()=>{try{sessionStorage.removeItem("jstat-code")}catch(e){}location.reload()};
@@ -867,6 +872,46 @@ async function athleteBoot(){
   if(saved){try{await open(saved);return}catch(e){}}
   ghLogin({title:"Mes statistiques de combat",sub:"Entre le code personnel donné par ton entraîneur. Tu verras uniquement tes combats, comparés à la moyenne de l'équipe.",label:"Code athlète",type:"text",btn:"Voir mes stats",onSubmit:open,
     extra:`<p class="note" style="margin-top:14px">Équipe de Polynésie de judo · <a href="admin.html">Espace entraîneur</a></p>`});
+}
+
+// ---------- profil graphique et export individualisé (espace athlète) ----------
+const PROFIL_CRIT=["N","dur","win","div","sp0","sp1","sp2","defNw","shM","shP"];
+let ixChosen=new Set(PROFIL_CRIT),ixMenuCtl=null,ixShown=false;
+function athData(){const d=selData();SELC.setData(d);return d}
+function athCompare(scope,F2){ // l'athlète et la moyenne de l'équipe sur le même périmètre
+  const d=athData(),a=d.ath[0];if(!a)return null;
+  const key=F2.ev?"e:"+F2.ev:F2.cat?"c:"+F2.cat:"",T=SEL_TEAM&&(SEL_TEAM[key]||null);
+  const A=[];if(T)A.push(Object.assign({nm:"Moyenne de l'équipe",team:true,athIdx:-1},T));
+  A.push(Object.assign({nm:a.name,team:false,athIdx:0},SELC.one(a,F2)));return{A,hasTeam:!!T}}
+function athleteExtras(){
+  // profil : chiffres clés en graphiques, face à la moyenne de l'équipe (filtres de la page)
+  const F2={ev:F.comp?evtName(F.comp):"",cat:F.cat||""},R=athCompare("",F2);
+  if(R)$("profil").innerHTML=SELC.render(R.A,new Set(PROFIL_CRIT),{vsTeam:true,noTable:true,head:`<h2 class="sx-title">Mon profil · chiffres clés</h2>`});
+  // menu Exporter
+  const mb=$("xMenu"),mp=$("xMenuP");
+  mb.onclick=e=>{e.stopPropagation();mp.hidden=!mp.hidden;mb.setAttribute("aria-expanded",String(!mp.hidden))};
+  document.addEventListener("click",()=>{mp.hidden=true;mb.setAttribute("aria-expanded","false")},{once:true});
+  $("xSyn").onclick=()=>{mp.hidden=true;exportPdf($("xSyn"))};
+  $("xInd").onclick=()=>{mp.hidden=true;openIx()};
+  if(ixShown)openIx();
+}
+function openIx(){
+  ixShown=true;const w=$("ixWrap");w.hidden=false;
+  const d=athData(),a=d.ath[0]||{comps:[]};
+  const evs=[...new Set(a.comps.map(c=>c.ev))],cats=[...new Set(a.comps.map(c=>c.cat))];
+  $("ixEv").innerHTML='<option value="">Toutes les compétitions</option>'+evs.map(e=>`<option>${esc(e)}</option>`).join("");
+  $("ixCat").innerHTML='<option value="">Toutes les catégories</option>'+cats.map(e=>`<option>${esc(e)}</option>`).join("");
+  ixMenuCtl=SELC.menu($("ixMenu"),ixChosen);
+  $("ixClose").onclick=()=>{ixShown=false;w.hidden=true;$("ixOut").innerHTML=""};
+  $("ixGo").onclick=()=>{ixMenuCtl.close();showIx()};
+  $("ixPdf").onclick=()=>{document.body.classList.add("print-ix");setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove("print-ix"),500)},50)};
+  w.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function showIx(){
+  const F2={ev:$("ixEv").value,cat:$("ixCat").value},R=athCompare("",F2);if(!R)return;
+  const per=[F2.ev,F2.cat].filter(Boolean).join(" · ")||"toutes les compétitions";
+  $("ixOut").innerHTML=SELC.render(R.A,ixChosen,{vsTeam:true,head:`<div class="sx-card sx-print-head"><img src="logo.png" alt="" width="48" height="48"><div><b>${esc(R.A[R.A.length-1].nm)}</b> · ${esc(per)}<br><span class="sx-note">Comparaison avec la moyenne de l'équipe${F2.ev?" sur cette compétition":F2.cat?" dans cette catégorie":""} · ${new Date().toLocaleDateString("fr-FR")}</span></div></div>`});
+  $("ixPdf").disabled=false;$("ixOut").scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 // ================== ESPACE ADMINISTRATEUR ==================
@@ -912,13 +957,17 @@ async function buildFiles(progress,all){
   const cats=["",...new Set(S.comps.map(c=>c.cat))];
   const team={};for(const c of cats){F={ath:"",cat:c,comp:""};const t=teamIndicators();if(t)team[c]=t}
   F=savedF;
+  const selD=selData();SELC.setData(selD);const selT={"":SELC.team({})};
+  for(const c of new Set(selD.ath.flatMap(a=>a.comps.map(x=>x.cat))))selT["c:"+c]=SELC.team({cat:c});
+  for(const e of new Set(selD.ath.flatMap(a=>a.comps.map(x=>x.ev))))selT["e:"+e]=SELC.team({ev:e});
   const updated=new Date().toISOString(),prev=all?{}:(AD.pubHash||{});let i=0,changed=0;
   for(const name of names){const a=S.athletes.find(x=>x.name===name);
     const comps=S.comps.filter(c=>c.athlete===name),ids=new Set(comps.map(c=>c.id)),evIds=new Set(comps.map(c=>c.evtId));
     const B={v:1,ath:{name:a.name,weight:a.weight||"",lat:a.lat||"",sex:a.sex||""},
       events:(S.events||[]).filter(e=>evIds.has(e.id)).map(({batch,...e})=>e),techs:S.techs||[],
       comps:comps.map(({batch,...c})=>c),fights:S.fights.filter(f=>ids.has(f.compId)).map(({batch,...f})=>f),
-      team:Object.fromEntries(Object.entries(team).filter(([c])=>!c||comps.some(x=>x.cat===c))),ref:REF||null};
+      team:Object.fromEntries(Object.entries(team).filter(([c])=>!c||comps.some(x=>x.cat===c))),ref:REF||null,
+      selTeam:Object.fromEntries(Object.entries(selT).filter(([k,v])=>v&&(!k||comps.some(x=>k==="c:"+x.cat||k==="e:"+x.name))))};
     const {key,file}=await codeKeys(a.code);live.add(file);
     const h=await sha256hex(JSON.stringify(B));hashes[file]=h;
     if(prev[file]!==h){B.updated=updated;files[file]=JSON.stringify(await seal(key,B));changed++}
