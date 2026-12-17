@@ -94,11 +94,11 @@ const CRIT=[
  ["defSol","eff","Efficacité défensive au sol","points pris au sol / combat · plus bas = meilleur",dec,-1,s=>s.N?s.nwP/s.N:null],
  ["offSan","eff","Efficacité offensive sur sanction","points obtenus par les sanctions adverses / combat",dec,1,s=>s.N?s.sanM/s.N:null],
  ["defSan","eff","Efficacité défensive sur sanction","points concédés par ses sanctions / combat · plus bas = meilleur",dec,-1,s=>s.N?s.sanP/s.N:null],
- ["wIpp","eff","S'imposer par Ippon","% de combats gagnés par Ippon",pct,1,s=>s.N?s.wI/s.N:null],
- ["wIppV","eff","Part des victoires par Ippon","% des victoires obtenues par Ippon",pct,1,s=>s.V?s.wI/s.V:null,s=>s.V?s.V+" victoire"+(s.V>1?"s":""):""],
- ["wIppD","eff","S'imposer par Ippon debout","% de combats gagnés par Ippon debout",pct,1,s=>s.N?s.wID/s.N:null],
- ["wIppS","eff","S'imposer par Ippon au sol","% de combats gagnés par Ippon au sol",pct,1,s=>s.N?s.wIS/s.N:null],
- ["w2W","eff","S'imposer par deux waza-ari","% de combats gagnés par 2 waza-ari (waza-ari awasete ippon)",pct,1,s=>s.N?s.w2W/s.N:null],
+ ["wIpp","eff","S'imposer par Ippon","% de combats gagnés par Ippon (2 waza-ari compris)",pct,1,s=>s.N?s.wI/s.N:null],
+ ["wIppV","eff","Part des victoires par Ippon","% des victoires obtenues par Ippon (2 waza-ari compris)",pct,1,s=>s.V?s.wI/s.V:null,s=>s.V?s.V+" victoire"+(s.V>1?"s":""):""],
+ ["wIppD","eff","S'imposer par Ippon debout","% de combats gagnés par Ippon debout (2 waza-ari compris)",pct,1,s=>s.N?s.wID/s.N:null],
+ ["wIppS","eff","S'imposer par Ippon au sol","% de combats gagnés par Ippon au sol (2 waza-ari compris)",pct,1,s=>s.N?s.wIS/s.N:null],
+ ["w2W","eff","· dont par deux waza-ari","% de combats gagnés par 2 waza-ari (waza-ari awasete ippon)",pct,1,s=>s.N?s.w2W/s.N:null],
  ["wHan","eff","S'imposer grâce aux sanctions","% de combats gagnés par hansoku-make (direct ou 3e shido)",pct,1,s=>s.N?s.wH/s.N:null],
  ["wFast1","eff","S'imposer rapidement : moins d'1 min","% de combats gagnés en moins d'1 min : Ippon, 2 waza-ari, 3 shidos ou hansoku-make",pct,1,s=>s.N?s.w60/s.N:null],
  ["wFast2","eff","S'imposer rapidement : moins de 2 min","% de combats gagnés en moins de 2 min : Ippon, 2 waza-ari, 3 shidos ou hansoku-make",pct,1,s=>s.N?s.w120/s.N:null],
@@ -126,10 +126,12 @@ function stats(a){const ev=$("fEv").value,cat=$("fCat").value;
   const seq=[...f.ev].sort((x,y)=>(x.gs?1:0)-(y.gs?1:0)||(x.gs?(x.tm||0)-(y.tm||0):(y.tm||0)-(x.tm||0)));
   for(const e of seq){let p=0;if(e.gs)gs=true;
    if(e.t==="S"){sh[e.s]++;if(e.s==="P")s.shP++;else s.shM++;if(sh[e.s]>=3){p=10;if(e.s==="M")ipp=true}}
-   else if(e.k!=="bless"){p={I:10,W:7,Y:5,H:10}[e.t]||0;if(e.s==="M"&&(e.t==="I"||e.t==="H"))ipp=true;
+   else if(e.k!=="bless"){if(e.t==="W")wz[e.s]++;
+    // 2e waza-ari = Ippon (waza-ari awasete ippon) : il complète le score à 10 points et met fin au combat
+    p=e.t==="W"&&wz[e.s]===2?3:({I:10,W:7,Y:5,H:10}[e.t]||0);if(e.s==="M"&&(e.t==="I"||e.t==="H"||(e.t==="W"&&wz[e.s]===2)))ipp=true;
     if(e.t!=="H"){if(!first&&p)first=e.s;if(e.s==="M"){s.scM++;const fm=(D.fam[e.k]||["aut"])[0];if(fm in s.fam)s.fam[fm]+=p;if(["avt","arr","bal","ctr"].includes(fm)){kinds.add(e.k);s.tech[e.k]=(s.tech[e.k]||0)+p}}else if((D.fam[e.k]||[])[0]==="nw")s.nwP+=p}}
    if(p){if(e.gs){if(e.s==="M")s.gsM+=p;else s.gsP+=p}else if(e.tm!=null){const mi=Math.min((f.dur||4)-1,Math.max(0,Math.floor(((f.dur||4)*60-e.tm)/60)));(e.s==="M"?s.minM:s.minP)[mi]+=p}}
-   if(e.t==="W")wz[e.s]++;const fin=(e.t==="I"||e.t==="H"||(e.t==="S"&&p)||(e.t==="W"&&wz[e.s]>=2));
+   const fin=(e.t==="I"||e.t==="H"||(e.t==="S"&&p)||(e.t==="W"&&wz[e.s]>=2));
    if(!dec&&e.s==="M"&&fin)dec=e;
    if(!endE&&(fin||e.k==="bless"))endE=e;if(e.gs&&e.tm!=null)gsMax=Math.max(gsMax,e.tm);
    if(p&&!e.gs&&e.tm!=null&&e.tm>60)at[e.s]+=p;if(fin&&!e.gs&&e.tm!=null&&e.tm>60)ended=true;
@@ -137,7 +139,7 @@ function stats(a){const ev=$("fEv").value,cat=$("fCat").value;
    if(e.s==="M"){s.ptsM+=p;fp+=p;if(!e.gs&&e.tm!=null&&e.tm<=60)s.last+=p;if(san)s.sanM+=p;if(deb)s.debM+=p}else{s.ptsP+=p;if(deb)s.debP+=p;if(san)s.sanP+=p}}
   if((f.dur||4)>=4)s.n4++;
   {const D0=(f.dur||4)*60;s.durT+=endE&&endE.tm!=null?(endE.gs?D0+endE.tm:D0-endE.tm):D0+(gs?gsMax:0)}
-  if(win&&dec){if(dec.t==="I"){s.wI++;if((D.fam[dec.k]||[])[0]==="nw")s.wIS++;else s.wID++}else if(dec.t==="W")s.w2W++;else s.wH++;
+  if(win&&dec){if(dec.t==="I"||dec.t==="W"){s.wI++;if((D.fam[dec.k]||[])[0]==="nw")s.wIS++;else s.wID++;if(dec.t==="W")s.w2W++}else s.wH++;
    if(!dec.gs&&dec.tm!=null){const el=(f.dur||4)*60-dec.tm;if(el<60)s.w60++;if(el<120)s.w120++}}if(win&&ipp)s.Vipp++;if(gs){s.GS++;if(win)s.GSV++}if(first==="M"){s.F1++;if(win)s.F1V++}else if(first==="P"){s.F2++;if(win)s.F2V++}
   if(!ended){if(at.M>at.P){s.Lead++;if(win)s.LeadV++}else if(at.M<at.P){s.Trail++;if(win)s.TrailV++}else{s.Tie++;if(win)s.TieV++}}
   if(f.lat==="G"){s.nG++;s.pG+=fp;if(win)s.vG++}else if(f.lat==="A"){s.nA++;s.pA+=fp;if(win)s.vA++}else{s.nD++;s.pD+=fp;if(win)s.vD++}}

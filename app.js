@@ -36,7 +36,9 @@ function analyse(f){
     if(e.t==="S"){o.S++;e.ord=o.S;e.pts=o.S>=3?10:0;
       // shidos simultanés (même temps, chacun le sien) : personne n'a « le 1er shido »
       if(!firstSh&&!first)firstSh=e.tm!=null&&seq.some(x=>x!==e&&x.t==="S"&&x.s!==e.s&&x.tm===e.tm&&!!x.gs===!!e.gs)?"=":e.s}
-    else{o[e.t]++;e.pts={I:10,W:7,Y:5,H:10}[e.t]||0;if(!first)first=e.s}
+    else{o[e.t]++;
+      // 2e waza-ari = Ippon (waza-ari awasete ippon) : il complète le score à 10 points, comme un Ippon
+      e.pts=e.t==="W"&&o.W===2?3:({I:10,W:7,Y:5,H:10}[e.t]||0);if(e.t==="W"&&o.W===2)e.awa=true;if(!first)first=e.s}
   }
   // état à l'entrée de la dernière minute
   const st={M:blank(),P:blank()};let ended=false;
@@ -257,7 +259,7 @@ function renderStats(){
    <details style="margin-top:12px"><summary class="note">Détail par type de score</summary>
    <p class="step">Marqués</p><table><thead><tr><th></th><th class="n">M1</th><th class="n">M2</th><th class="n">M3</th><th class="n">M4</th><th class="n">GS</th><th class="n">Tot</th></tr></thead><tbody>${cRows("M")}</tbody></table>
    <p class="step">Pris</p><table><thead><tr><th></th><th class="n">M1</th><th class="n">M2</th><th class="n">M3</th><th class="n">M4</th><th class="n">GS</th><th class="n">Tot</th></tr></thead><tbody>${cRows("P")}</tbody></table></details></div>
-  <div class="card"><h2>Système d'attaque</h2><p class="sub">Points par combat, par famille technique (Ippon 10, Waza-ari 7, Yuko 5, 3e shido = hansoku 10).${C?" Après la barre oblique et trait noir : collectif.":""}</p><div class="legend"><span>Marqués</span><span class="r">Pris</span>${eqLeg}</div>${famRows}</div>
+  <div class="card"><h2>Système d'attaque</h2><p class="sub">Points par combat, par famille technique (Ippon 10, Waza-ari 7, 2e waza-ari = Ippon : complète à 10, Yuko 5, 3e shido = hansoku 10).${C?" Après la barre oblique et trait noir : collectif.":""}</p><div class="legend"><span>Marqués</span><span class="r">Pris</span>${eqLeg}</div>${famRows}</div>
   <div class="card"><h2>Techniques qui marquent</h2><p class="sub">% scores : part de chaque technique dans les scores marqués. Le ne-waza (immobilisation, étranglement, clé) forme une seule ligne ; les shidos et hansokus ne sont pas des techniques.</p>${techList(R.techM,"M")}</div>
   <div class="card"><h2>Techniques subies</h2><p class="sub">% scores : part dans les scores encaissés (ne-waza regroupé, sanctions exclues).</p>${techList(R.techP,"P")}</div>
   <div class="card"><h2>Profil des adversaires</h2><p class="sub">Fréquence de chaque profil et % de victoires contre lui.</p>
