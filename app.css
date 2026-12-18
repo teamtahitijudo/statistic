@@ -164,3 +164,13 @@ nav a.on{box-shadow:inset 0 3px 0 #ce1126}
 .kpi em.kd{display:block;font-style:normal;font-size:12px;margin-top:4px;opacity:.95}.kpi em.kd.up{color:#7be3a3}.kpi em.kd.down{color:#ff9aa6}
 .kpi span i{font-style:normal;color:var(--gold)}
 body.ro .kpis{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
+
+/* affrontements directs (espace athlète) */
+#t-h2h{display:none}body.ro #t-h2h{display:inline-block}
+.res{display:inline-block;min-width:22px;text-align:center;font:700 12px Inter,sans-serif;padding:3px 6px;border-radius:6px;color:#fff}.res.V{background:#13834a}.res.D{background:var(--red)}
+.h2aK{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:8px}.h2aK div{background:var(--bg);border-radius:12px;padding:12px}
+.h2aK b{display:block;font:700 32px/1 "Barlow Condensed",sans-serif}.h2aK span{color:var(--mut);font-size:13px}
+.h2aBar{height:10px;border-radius:6px;background:var(--red);overflow:hidden;margin-top:12px}.h2aBar i{display:block;height:100%;background:#13834a}
+.h2aT{width:100%;font-size:13px;margin-top:6px}.h2aT th,.h2aT td{text-align:center;padding:6px 4px}.h2aT td:first-child{text-align:left;white-space:nowrap}.h2aT i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.h2aRow{cursor:pointer}.h2aRow:hover td{background:var(--bg)}
+#v-h2h .card{margin-bottom:16px}
