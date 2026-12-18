@@ -189,3 +189,14 @@ body.ro .kpis{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
  .sx-okRow{position:static}
 }
 .grid>.card.full{grid-column:1/-1}
+
+/* tableaux des techniques : s'adaptent à la largeur de leur cadre (ordinateur et téléphone) */
+.card:has(.techT){container-type:inline-size}
+.tw{overflow-x:auto;max-width:100%}
+.techT{width:100%}
+@container (max-width:600px){
+ .techT th:nth-child(2),.techT td:nth-child(2){display:none}
+ .techT td,.techT th{padding:6px 4px;font-size:13px}
+ .techT .pbar{min-width:60px;gap:4px}.techT .pbar em{min-width:2.6em;font-size:12px}
+ .techT td:first-child{white-space:normal;word-break:break-word;hyphens:auto}
+}
