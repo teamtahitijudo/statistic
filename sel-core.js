@@ -77,7 +77,7 @@ window.SELC = (function () {
     const kinds = new Set();
     for (const f of a.fights) {
       if (!ids.has(f.c)) continue; s.N++; const win = f.res === "V"; if (win) s.V++;
-      const dur = f.dur || 4, D0 = dur * 60, sh = { M: 0, P: 0 }, at = { M: 0, P: 0 }, wz = { M: 0, P: 0 };
+      const dur = f.dur || 4, D0 = dur * 60, sh = { M: 0, P: 0 }, at = { M: { W: 0, Y: 0 }, P: { W: 0, Y: 0 } }, wz = { M: 0, P: 0 };
       let dcs = null, endE = null, gsMax = 0, first = null, gs = false, ended = false, sh1 = null, pts0 = true;
       const seq = [...(f.ev || [])].sort((x, y) => (x.gs ? 1 : 0) - (y.gs ? 1 : 0) || (x.gs ? (x.tm || 0) - (y.tm || 0) : (y.tm || 0) - (x.tm || 0)));
       for (const e of seq) {
@@ -102,7 +102,7 @@ window.SELC = (function () {
         if (!dcs && e.s === "M" && fin) dcs = e;
         if (!endE && (fin || e.k === "bless")) endE = e;
         if (e.gs && e.tm != null) gsMax = Math.max(gsMax, e.tm);
-        if (p && !e.gs && e.tm != null && e.tm > 60) at[e.s] += p;
+        if (!e.gs && e.tm != null && e.tm > 60 && (e.t === "W" || e.t === "Y") && e.k !== "bless") at[e.s][e.t]++;
         if (fin && !e.gs && e.tm != null && e.tm > 60) ended = true;
         const san = e.t === "S" || e.t === "H", sol = !san && (D.fam[e.k] || [])[0] === "nw", deb = !san && !sol && e.k !== "bless";
         if (e.s === "M") { s.ptsM += p; if (san) s.sanM += p; if (deb) s.debM += p } else { s.ptsP += p; if (deb) s.debP += p; if (san) s.sanP += p }
@@ -117,7 +117,8 @@ window.SELC = (function () {
       if (sh.P >= 2) { s.sh2P++; if (win) s.sh2PV++ }
       if (sh.M >= 2) { s.sh2M++; if (win) s.sh2MV++ }
       if (first === "M") { s.F1++; if (win) s.F1V++ } else if (first === "P") { s.F2++; if (win) s.F2V++ }
-      if (!ended) { if (at.M > at.P) { s.Lead++; if (win) s.LeadV++ } else if (at.M < at.P) { s.Trail++; if (win) s.TrailV++ } else { s.Tie++; if (win) s.TieV++ } }
+      const lead = at.M.W !== at.P.W ? at.M.W - at.P.W : at.M.Y - at.P.Y;
+      if (!ended) { if (lead > 0) { s.Lead++; if (win) s.LeadV++ } else if (lead < 0) { s.Trail++; if (win) s.TrailV++ } else { s.Tie++; if (win) s.TieV++ } }
       if (f.lat === "G") { s.nG++; if (win) s.vG++ } else if (f.lat === "A") { s.nA++; if (win) s.vA++ } else { s.nD++; if (win) s.vD++ }
     }
     s.div = kinds.size; s.top = Object.entries(s.tech).sort((x, y) => y[1] - x[1]);
