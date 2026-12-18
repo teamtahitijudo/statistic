@@ -1112,7 +1112,7 @@ function codesUI(){
   $("ghOut").onclick=()=>location.reload();
   $("hCodes").onclick=openCodes;
   // Outil de sélection : nouvelle page, alimentée par la base déchiffrée de cet onglet (jamais par le réseau)
-  $("hSel").onclick=()=>{const w=window.open("selection.html","jstatSel");if(!w)toast("Autorise l'ouverture des fenêtres pour ce site")};
+  $("hSel").onclick=()=>{const w=window.open("selection.html?t="+Date.now(),"jstatSel");if(!w)toast("Autorise l'ouverture des fenêtres pour ce site")};
   window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.type!=="jstat-sel-ready"||!AD.key)return;e.source.postMessage({type:"jstat-sel-data",data:selData(),dirty:AD.dirty},location.origin)});$("ghPub").onclick=e=>publish(e.currentTarget);
   $("hWord").onclick=()=>$("wordFile").click();
   $("wordFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;toast("Lecture du document Word…");
