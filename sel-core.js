@@ -66,6 +66,11 @@ window.SELC = (function () {
     ["tFaultN", "tac", "Pousser l'adversaire à la faute : sanctions", "sanctions marquées / combat", dec, 1, s => s.N ? s.shM / s.N : null],
     ["tFaultP", "tac", "Pousser l'adversaire à la faute : points", "points marqués sur sanctions / combat", dec, 1, s => s.N ? s.sanM / s.N : null],
     ["tAvoid", "tac", "Capacité à éviter les sanctions", "sanctions prises / combat · plus bas = meilleur", dec, -1, s => s.N ? s.shP / s.N : null],
+    ["cs1", "tac", "Gagner les combats courts : moins d'1 min", "% de combats gagnés parmi ceux de moins d'1 min", pct, 1, s => s.c60 ? s.v60 / s.c60 : null, s => s.N ? Math.round(100 * s.c60 / s.N) + " % des combats" : ""],
+    ["cs2", "tac", "Gagner les combats courts : moins de 2 min", "% de combats gagnés parmi ceux de moins de 2 min", pct, 1, s => s.c120 ? s.v120 / s.c120 : null, s => s.N ? Math.round(100 * s.c120 / s.N) + " % des combats" : ""],
+    ["cs3", "tac", "Gagner les combats courts : moins de 3 min", "% de combats gagnés parmi ceux de moins de 3 min", pct, 1, s => s.c180 ? s.v180 / s.c180 : null, s => s.N ? Math.round(100 * s.c180 / s.N) + " % des combats" : ""],
+    ["cl3", "tac", "Gagner les combats longs : plus de 3 min", "% de combats gagnés parmi ceux de plus de 3 min", pct, 1, s => s.l180 ? s.vl180 / s.l180 : null, s => s.N ? Math.round(100 * s.l180 / s.N) + " % des combats" : ""],
+    ["cl4", "tac", "Gagner les combats longs : plus de 4 min", "% de combats gagnés parmi ceux de plus de 4 min (golden score)", pct, 1, s => s.l240 ? s.vl240 / s.l240 : null, s => s.N ? Math.round(100 * s.l240 / s.N) + " % des combats" : ""],
     ["rythme", "tac", "Rythme du combat", "points marqués et pris par minute de combat (graphiques)", null, 0, s => null],
   ];
   const curve = (s, side) => { const m = side === "M" ? s.minM : s.minP, g = side === "M" ? s.gsM : s.gsP; if (!s.N) return null; return [0, m[0] / s.N, m[1] / s.N, m[2] / s.N, m[3] / s.N, g / s.N] };
@@ -76,7 +81,7 @@ window.SELC = (function () {
     const comps = a.comps.filter(c => (!F.ev || c.ev === F.ev) && (!F.cat || c.cat === F.cat)), ids = new Set(comps.map(c => c.id));
     const s = { N: 0, V: 0, med: comps.filter(c => ["OR", "AR", "BR"].includes(c.place)).length, ptsM: 0, ptsP: 0, scM: 0, GS: 0, GSV: 0, F1: 0, F1V: 0, F2: 0, F2V: 0, fam: { avt: 0, arr: 0, bal: 0, ctr: 0, nw: 0 }, div: 0, shP: 0, shM: 0,
       nG: 0, vG: 0, nD: 0, vD: 0, nA: 0, vA: 0, nwP: 0, tech: {}, debM: 0, debP: 0, sanM: 0, sanP: 0, minM: [0, 0, 0, 0], minP: [0, 0, 0, 0], gsM: 0, gsP: 0,
-      durT: 0, wI: 0, wID: 0, wIS: 0, w2W: 0, wH: 0, w60: 0, w120: 0, Lead: 0, LeadV: 0, Trail: 0, TrailV: 0, Tie: 0, TieV: 0, sh1M: 0, sh1MV: 0, sh1P: 0, sh1PV: 0, sh2P: 0, sh2PV: 0, sh2M: 0, sh2MV: 0, nE: 0, vE: 0, nL: 0, vL: 0, byC: {} };
+      durT: 0, wI: 0, wID: 0, wIS: 0, w2W: 0, wH: 0, w60: 0, w120: 0, Lead: 0, LeadV: 0, Trail: 0, TrailV: 0, Tie: 0, TieV: 0, sh1M: 0, sh1MV: 0, sh1P: 0, sh1PV: 0, sh2P: 0, sh2PV: 0, sh2M: 0, sh2MV: 0, nE: 0, vE: 0, nL: 0, vL: 0, byC: {}, c60: 0, v60: 0, c120: 0, v120: 0, c180: 0, v180: 0, l180: 0, vl180: 0, l240: 0, vl240: 0 };
     const kinds = new Set();
     for (const f of a.fights) {
       if (!ids.has(f.c)) continue; s.N++; const win = f.res === "V"; if (win) s.V++;
@@ -110,7 +115,10 @@ window.SELC = (function () {
         const san = e.t === "S" || e.t === "H", sol = !san && (D.fam[e.k] || [])[0] === "nw", deb = !san && !sol && e.k !== "bless";
         if (e.s === "M") { s.ptsM += p; if (san) s.sanM += p; if (deb) s.debM += p } else { s.ptsP += p; if (deb) s.debP += p; if (san) s.sanP += p }
       }
-      s.durT += endE && endE.tm != null ? (endE.gs ? D0 + endE.tm : D0 - endE.tm) : D0 + (gs ? gsMax : 0);
+      const fd = endE && endE.tm != null ? (endE.gs ? D0 + endE.tm : D0 - endE.tm) : D0 + (gs ? gsMax : 0);
+      s.durT += fd;
+      if (fd < 60) { s.c60++; if (win) s.v60++ } if (fd < 120) { s.c120++; if (win) s.v120++ } if (fd < 180) { s.c180++; if (win) s.v180++ }
+      if (fd > 180) { s.l180++; if (win) s.vl180++ } if (fd > 240) { s.l240++; if (win) s.vl240++ }
       if (win && dcs) {
         if (dcs.t === "I" || dcs.t === "W") { s.wI++; if ((D.fam[dcs.k] || [])[0] === "nw") s.wIS++; else s.wID++; if (dcs.t === "W") s.w2W++ } else s.wH++;
         if (!dcs.gs && dcs.tm != null) { const el = D0 - dcs.tm; if (el < 60) s.w60++; if (el < 120) s.w120++ }
@@ -128,7 +136,8 @@ window.SELC = (function () {
     s.div = kinds.size; s.top = Object.entries(s.tech).sort((x, y) => y[1] - x[1]);
     return s;
   }
-  function one(a, F) { const s = stats(a, F); return { s, byC: s.byC, cM: curve(s, "M"), cP: curve(s, "P"), v: Object.fromEntries(CRIT.map(c => [c[0], c[6](s)])), t: Object.fromEntries(CRIT.filter(c => c[7]).map(c => [c[0], c[7](s)])) } }
+  const FQ = s => s.N ? { cs1: s.c60 / s.N, cs2: s.c120 / s.N, cs3: s.c180 / s.N, cl3: s.l180 / s.N, cl4: s.l240 / s.N } : null;
+  function one(a, F) { const s = stats(a, F); return { s, fq: FQ(s), byC: s.byC, cM: curve(s, "M"), cP: curve(s, "P"), v: Object.fromEntries(CRIT.map(c => [c[0], c[6](s)])), t: Object.fromEntries(CRIT.filter(c => c[7]).map(c => [c[0], c[7](s)])) } }
   // moyenne des athlètes (chacun compte pour un) ; spécial de l'équipe = techniques cumulées
   function team(F) {
     const L = D.ath.map(a => one(a, F)).filter(x => x.s.N > 0); if (!L.length) return null;
@@ -140,7 +149,8 @@ window.SELC = (function () {
     const avgC = k => [0, 1, 2, 3, 4, 5].map(i => L.reduce((a, x) => a + (x[k] ? x[k][i] : 0), 0) / L.length);
     const byC = {}; for (const x of L) for (const [co, b] of Object.entries(x.s.byC)) { const o = byC[co] = byC[co] || { n: 0, v: 0, r: 0, k: 0 }; o.n += b.n; o.v += b.v; o.r += b.v / b.n; o.k++ }
     for (const o of Object.values(byC)) { o.rate = o.r / o.k; delete o.r }
-    return { s: { N: Math.round(N / L.length), nAth: L.length }, v, t, cM: avgC("cM"), cP: avgC("cP"), byC };
+    const fq = {}; for (const k of ["cs1", "cs2", "cs3", "cl3", "cl4"]) fq[k] = L.reduce((a, x) => a + (x.fq ? x.fq[k] : 0), 0) / L.length;
+    return { s: { N: Math.round(N / L.length), nAth: L.length }, v, t, cM: avgC("cM"), cP: avgC("cP"), byC, fq };
   }
   // cumul de tous les combats de l'équipe
   function pooled(F) {
@@ -213,7 +223,7 @@ window.SELC = (function () {
     const mx = k => { const m = Math.max(...A.flatMap(a => a[k] || [0])); return m <= 1 ? 1 : m <= 2.5 ? 2.5 : Math.ceil(m) };
     const yM = mx("cM"), yP = mx("cP"), TT = A.filter(a => a.team), solo = A.filter(a => !a.team).length === 1;
     const all = k => A.map(a => ({ c: colOf(a), vals: a[k], team: a.team }));
-    const fiche = a => `<div class="sx-fiche">${solo ? "" : `<h3>${esc(a.nm)}</h3>`}<div class="sx-grid2">${areaChart([{ fill: "#2fa84f", vals: a.cM }, ...TT.map(t => ({ c: colOf(t), vals: t.cM, team: 1 }))], "Points marqués", "#13834a", yM)}${areaChart([{ fill: "#ce1126", vals: a.cP }, ...TT.map(t => ({ c: colOf(t), vals: t.cP, team: 1 }))], "Points pris", "#ce1126", yP)}</div></div>`;
+    const fiche = a => `<div class="sx-fiche">${solo ? "" : `<h3>${esc(a.nm)}</h3>`}${rythmeCard(a, TT[0] || null, { title: false })}</div>`;
     return `<section class="sx-card"><h2>Rythme du combat</h2><p class="sx-sub">Points marqués et pris par combat, minute par minute du temps réglementaire, puis au golden score (valeurs divisées par le nombre total de combats).${TT.length ? " Pointillés : moyenne de l'équipe." : ""}</p>
       ${solo ? "" : legend(A) + `<div class="sx-grid2">${areaChart(all("cM"), "Comparaison · points marqués", "#13834a", yM)}${areaChart(all("cP"), "Comparaison · points pris", "#ce1126", yP)}</div><h3 class="sx-h3">Fiche par athlète</h3>`}
       ${A.filter(a => !a.team).map(fiche).join("")}</section>`;
@@ -227,6 +237,25 @@ window.SELC = (function () {
       return `<td style="background:hsl(${h} 60% ${a.team ? 93 : 88}%)"><b>${Math.round(r * 100)} %</b><small>${a.team && b.rate != null ? `${b.k} athlète${b.k > 1 ? "s" : ""}` : `${b.v} V – ${b.n - b.v} D`}</small></td>` };
     return `<section class="sx-card"><h2>Efficacité selon la nationalité des adversaires</h2><p class="sx-sub">% de victoires contre chaque pays (du vert = beaucoup de victoires au rouge = beaucoup de défaites).${A.some(a => a.team && !a.pooledTeam) ? " Moyenne de l'équipe : moyenne des athlètes ayant rencontré ce pays." : ""}</p>
       <div style="overflow-x:auto"><table class="sx-nat"><thead><tr><th>Pays</th>${A.map(a => `<th style="color:${colOf(a)}">${esc(a.nm)}</th>`).join("")}</tr></thead><tbody>${cos.map(co => `<tr><th>${esc(co)}${co === "PYF" ? ' <span class="sx-note">(locaux)</span>' : ""}</th>${A.map(a => cell(a, co)).join("")}</tr>`).join("")}</tbody></table></div></section>`;
+  }
+
+  // me : profil (cM, cP, v, fq, nm) ; T : moyenne de l'équipe ou null
+  function rythmeCard(me, T, opts) {
+    opts = opts || {};
+    const mx = k => { const m = Math.max(...[me, T].filter(Boolean).flatMap(a => a[k] || [0])); return m <= 1 ? 1 : m <= 2.5 ? 2.5 : Math.ceil(m * 2) / 2 };
+    const leg = (fill) => `<div class="sx-rleg">${T ? `<span><i class="dash"></i>Équipe</span>` : ""}<span><i style="background:${fill}"></i>${esc(me.nm)}</span></div>`;
+    const chart = (k, title, fill) => `<div class="sx-rchart">${leg(fill)}${areaChart([{ fill, vals: me[k] }, ...(T ? [{ c: "#0a5c8f", vals: T[k], team: 1 }] : [])], title, "#ce1126", mx(k))}</div>`;
+    const rows = [["cs1", "Moins d'1 min"], ["cs2", "Moins de 2 min"], ["cs3", "Moins de 3 min"], ["cl3", "Plus de 3 min"], ["cl4", "Plus de 4 min"]];
+    const pc = v => v == null ? "—" : Math.round(v * 100) + " %";
+    const barr = (v, col, dash) => `<span class="sx-mini"><i style="width:${v == null ? 0 : Math.max(2, v * 100)}%;background:${dash ? `repeating-linear-gradient(45deg,${col} 0 5px,#33506b88 5px 10px)` : col}"></i></span>`;
+    const tab = `<table class="sx-dur"><thead><tr><th>Durée du combat</th><th>Fréquence<br><small>% des combats</small></th><th>Capacité à gagner<br><small>% de victoires</small></th></tr></thead><tbody>${rows.map(([k, l], i) => {
+      const f = me.fq ? me.fq[k] : null, w = me.v[k], tf = T && T.fq ? T.fq[k] : null, tw = T ? T.v[k] : null;
+      return `${i === 3 ? `<tr class="sx-sep"><td colspan="3">Combats longs</td></tr>` : i === 0 ? `<tr class="sx-sep"><td colspan="3">Combats courts</td></tr>` : ""}<tr><td>${l}</td>
+        <td><div class="sx-dv">${barr(f, "#0a5c8f")}<b>${pc(f)}</b></div>${T ? `<div class="sx-dv t">${barr(tf, "#0b2a45", 1)}<span>${pc(tf)} équipe</span></div>` : ""}</td>
+        <td><div class="sx-dv">${barr(w, "#13834a")}<b>${pc(w)}</b>${me.t && me.t[k] && w != null ? "" : ""}</div>${T ? `<div class="sx-dv t">${barr(tw, "#0b2a45", 1)}<span>${pc(tw)} équipe</span></div>` : ""}</td></tr>` }).join("")}</tbody></table>`;
+    return `<div class="selx sx-rythme">${opts.title === false ? "" : `<h2>Rythme du combat</h2>`}<p class="sx-sub">Points par combat, minute par minute du temps réglementaire, puis au golden score (GS). Valeurs divisées par le nombre total de combats.${T ? " Pointillés : moyenne de l'équipe." : ""}</p>
+      <div class="sx-grid2">${chart("cP", "Analyse du rythme des combats - Points pris", "#ce1126")}${chart("cM", "Analyse du rythme des combats - Points marqués", "#2fa84f")}</div>
+      <h3 class="sx-h3">Combats courts et combats longs</h3><p class="sx-sub">Durée réelle du combat (golden score compris). Fréquence : part des combats de cette durée ; capacité à gagner : % de victoires parmi ces combats.</p>${tab}</div>`;
   }
 
   // ---------- rendu de l'analyse ----------
@@ -304,6 +333,12 @@ window.SELC = (function () {
 .sx-tab td.best{background:#fff6d6;font-weight:700}.sx-tab thead th{border-bottom:2px solid #0b2a45}
 .sx-nat{border-collapse:separate;border-spacing:4px;font-size:13px;width:100%}.sx-nat th{text-align:left;padding:4px 8px;font-weight:600;white-space:nowrap}.sx-nat thead th{text-align:center}
 .sx-nat td{text-align:center;border-radius:8px;padding:6px 8px;min-width:110px}.sx-nat td b{display:block;font-size:14px}.sx-nat td small{color:#4a4650;font-size:11px}.sx-nat td.sx-nc{color:#c9c3bd;background:#f6f4f1}
+.sx-rleg{display:flex;gap:14px;justify-content:flex-end;font-size:12px;color:#1b1a1f;margin:0 6px 2px}.sx-rleg span{display:flex;align-items:center;gap:5px}.sx-rleg i{width:12px;height:12px;border-radius:3px;display:inline-block}.sx-rleg i.dash{border:2px dashed #0a5c8f;width:12px;height:12px;background:#fff;border-radius:2px}
+.sx-rchart{border:1px solid var(--sx-line);border-radius:10px;padding:8px}
+.sx-dur{width:100%;border-collapse:collapse;font-size:14px}.sx-dur th{text-align:left;font-size:13px;padding:6px;border-bottom:2px solid #0b2a45}.sx-dur th small{font-weight:400;color:var(--sx-mut)}
+.sx-dur td{padding:6px;border-bottom:1px solid var(--sx-line);vertical-align:middle}.sx-dur tr.sx-sep td{font:700 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.6px;color:#0b2a45;background:#f6f4f1}
+.sx-dv{display:flex;align-items:center;gap:8px}.sx-dv b{min-width:42px;font-size:14px}.sx-dv.t span{font-size:12px;color:var(--sx-mut)}.sx-mini{flex:1;max-width:160px;height:10px;background:#f1efec;border-radius:5px;overflow:hidden}.sx-mini i{display:block;height:100%;border-radius:5px}
+@media(max-width:600px){.sx-mini{display:none}.sx-dur{display:table!important;font-size:13px}.sx-dur td,.sx-dur th{padding:5px 3px;white-space:normal!important}.sx-dv{gap:4px}.sx-dv b{min-width:0}.sx-dv.t span{font-size:11px}}
 .sx-fiche{border-top:1px dashed var(--sx-line);padding-top:10px;margin-top:10px}
 .sx-dd{position:relative}.sx-ddBtn{width:100%;text-align:left;padding:11px 12px;border:1px solid var(--sx-line);border-radius:10px;background:#fff;color:var(--sx-ink);font:15px Inter,sans-serif;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
 .sx-ddPanel{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--sx-line);border-radius:12px;box-shadow:0 12px 40px #0002;padding:8px;max-height:430px;overflow:auto}
@@ -319,5 +354,5 @@ window.SELC = (function () {
 `;
   if (!document.getElementById("selx-css")) { const st = document.createElement("style"); st.id = "selx-css"; st.textContent = css; document.head.appendChild(st) }
 
-  return { setData: d => { D = d || { fam: {}, ath: [] } }, getData: () => D, CATS, CRIT, TEAM, TEAM2, COL, TEAMC, TEAM2C, one, team, pooled, menu, render, esc };
+  return { setData: d => { D = d || { fam: {}, ath: [] } }, getData: () => D, rythmeCard, CATS, CRIT, TEAM, TEAM2, COL, TEAMC, TEAM2C, one, team, pooled, menu, render, esc };
 })();

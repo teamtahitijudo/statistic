@@ -257,10 +257,7 @@ function renderStats(){
    <div class="legend"><span>Marqués</span><span class="r">Pris</span>${teamAx&&teamAx.every(v=>v!=null)?`<span class="t">${esc(C.short)} (marqués)</span>`:""}</div>${radarSVG(rd.axes,teamAx)}</div>
   <div class="card"><h2>Analyse tactique</h2><p class="sub">Fréquence : part des combats où la situation se produit. Pastille : % de victoires (bleue si 10 points au-dessus de la moyenne, rouge si 10 points en dessous).${C&&C.tact?" Trait noir et « éq. » : collectif.":""}</p>
    <table><thead><tr><th>Situation</th><th>Fréquence</th><th class="n">% V</th></tr></thead><tbody>${tRows}</tbody></table></div>
-  <div class="card"><h2>Rythme du combat</h2><p class="sub">Points par combat selon la minute écoulée. La minute 4 ne compte que les combats de 4 min.</p>
-   <div class="legend"><span>Marqués</span><span class="r">Pris</span>${C&&C.rhythm?eqLeg:""}</div>
-   <div class="rhythm">${cols}</div><div class="xl"><span>Min 1</span><span>Min 2</span><span>Min 3</span><span>Min 4</span><span>GS</span></div>
-   <p class="step">Part des points de la minute</p><div class="xl">${shares}</div>${eqRh}
+  <div class="card full">${rythmeMain()}
    <details style="margin-top:12px"><summary class="note">Détail par type de score</summary>
    <p class="step">Marqués</p><table><thead><tr><th></th><th class="n">M1</th><th class="n">M2</th><th class="n">M3</th><th class="n">M4</th><th class="n">GS</th><th class="n">Tot</th></tr></thead><tbody>${cRows("M")}</tbody></table>
    <p class="step">Pris</p><table><thead><tr><th></th><th class="n">M1</th><th class="n">M2</th><th class="n">M3</th><th class="n">M4</th><th class="n">GS</th><th class="n">Tot</th></tr></thead><tbody>${cRows("P")}</tbody></table></details></div>
@@ -873,6 +870,18 @@ async function athleteBoot(){
   if(saved){try{await open(saved);return}catch(e){}}
   ghLogin({title:"Mes statistiques de combat",sub:"Entre le code personnel donné par ton entraîneur. Tu verras uniquement tes combats, comparés à la moyenne de l'équipe.",label:"Code athlète",type:"text",btn:"Voir mes stats",onSubmit:open,
     extra:`<p class="note" style="margin-top:14px">Équipe de Polynésie de judo · <a href="admin.html">Espace entraîneur</a></p>`});
+}
+
+// ---------- rythme du combat (page Statistiques) : présentation du modèle, + combats courts / longs ----------
+function rythmeMain(){
+  try{
+    const d=selData();SELC.setData(d);const F2={ev:F.comp?evtName(F.comp):"",cat:F.cat||""};
+    let me,T=null;
+    if(GH_MODE==="athlete"){const a=d.ath[0];if(!a)return"";me=Object.assign({nm:a.name},SELC.one(a,F2));const key=F2.ev?"e:"+F2.ev:F2.cat?"c:"+F2.cat:"";T=SEL_TEAM&&SEL_TEAM[key]||null}
+    else if(F.ath){const a=d.ath.find(x=>x.name===F.ath);if(!a)return"";me=Object.assign({nm:a.name},SELC.one(a,F2));T=SELC.team(F2)}
+    else{const t=SELC.team(F2);if(!t)return"";me=Object.assign({nm:"Équipe"},t)}
+    return SELC.rythmeCard(me,T);
+  }catch(e){console.error(e);return`<p class="note">Rythme indisponible.</p>`}
 }
 
 // ---------- profil graphique et export individualisé (espace athlète) ----------

@@ -188,3 +188,4 @@ body.ro .kpis{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
  .h2aT{font-size:12px}.h2aT th,.h2aT td{padding:4px 3px}
  .sx-okRow{position:static}
 }
+.grid>.card.full{grid-column:1/-1}
