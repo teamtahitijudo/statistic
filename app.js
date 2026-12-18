@@ -114,6 +114,7 @@ function renderFilters(){
   $("athList").innerHTML=ath.map(a=>`<option value="${esc(a)}">`).join("");
 }
 function renderKpis(){
+  if(GH_MODE==="athlete"&&S.athletes&&S.athletes.length){athleteKpis();return}
   const {cs,fights}=scoped(F),st=stats(fights);
   const med=cs.filter(c=>["OR","AR","BR"].includes(c.place)).length;
   const k=[[st.N,"combats"],[st.N?pct(st.V,st.N)+" %":"–","de victoires"],[fmt(st.N?st.ptsM/st.N:NaN),"pts marqués / combat"],[fmt(st.N?st.ptsP/st.N:NaN),"pts pris / combat"],[st.div,"techniques debout différentes"],[med+" / "+cs.length,"médailles / compét."]];
@@ -875,7 +876,18 @@ async function athleteBoot(){
 }
 
 // ---------- profil graphique et export individualisé (espace athlète) ----------
-const PROFIL_CRIT=["N","dur","win","vsE","vsL","natio","div","sp0","sp1","sp2","defNw","shM","shP"];
+// chiffres clés de l'athlète = rubrique « Chiffres clés » de l'Outil de sélection (même liste, mêmes calculs)
+const PROFIL_CRIT=SELC.CRIT.filter(c=>c[1]==="key").map(c=>c[0]);
+function athleteKpis(){
+  const F2={ev:F.comp?evtName(F.comp):"",cat:F.cat||""},d=athData(),a=d.ath[0];
+  if(!a){$("kpis").innerHTML="";return}
+  const me=SELC.one(a,F2),key=F2.ev?"e:"+F2.ev:F2.cat?"c:"+F2.cat:"",T=SEL_TEAM&&SEL_TEAM[key];
+  $("kpis").innerHTML=SELC.CRIT.filter(c=>c[1]==="key"&&c[4]).map(c=>{
+    const v=me.v[c[0]],t=T?T.v[c[0]]:null,lab=me.t&&me.t[c[0]];let dl="";
+    if(v!=null&&t!=null){const dd=v-t,txt=c[4](Math.abs(dd)).replace(" %"," pts"),eq=c[4](Math.abs(dd))===c[4](0);
+      dl=eq?`<em class="kd">= équipe</em>`:`<em class="kd ${c[5]?((dd>0)===(c[5]>0)?"up":"down"):""}">${dd>0?"+":"−"}${txt} vs équipe</em>`}
+    return`<div class="kpi"><b>${esc(c[4](v))}</b><span>${esc(c[2])}${lab?` · <i>${esc(lab)}</i>`:""}</span>${dl}</div>`}).join("");
+}
 let ixChosen=new Set(PROFIL_CRIT),ixMenuCtl=null,ixShown=false;
 function athData(){const d=selData();SELC.setData(d);return d}
 function athCompare(scope,F2){ // l'athlète et la moyenne de l'équipe sur le même périmètre

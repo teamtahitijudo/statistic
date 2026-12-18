@@ -178,7 +178,7 @@ window.SELC = (function () {
   // ---------- graphiques ----------
   const colOf = a => a.col || (a.team ? (a.pooledTeam ? TEAM2C : TEAMC) : COL[a.athIdx % COL.length]);
   const shortLbl = c => c[2].replace(/ \(pts \/ c\.\)/, "").replace(" / combat", "/c.").replace(/^Capacité à /, "").replace(" dans la dernière minute", " (dern. min)")
-    .replace("Pousser l'adversaire à la faute", "Faute adverse").replace("Faire la différence", "Différence").replace("gagner les golden score", "Golden score").replace("le premier shido à 0-0", "1er shido 0-0").replace("Gagner après avoir ", "Gagne/").replace("Gagner malgré ", "Gagne malgré ").replace(/^· /, "").replace(/^./, m => m.toUpperCase());
+    .replace("Pousser l'adversaire à la faute", "Faute adverse").replace("Faire la différence", "Différence").replace("gagner les golden score", "Golden score").replace("le premier shido à 0-0", "1er shido 0-0").replace("Gagner après avoir ", "Gagne/").replace("Gagner malgré ", "Gagne malgré ").replace(/^· /, "").replace("Efficacité sur les adversaires ", "Adversaires ").replace("Efficacité selon le kumikata", "Kumikata").replace(/^./, m => m.toUpperCase());
   function radar(A, C) {
     const W = 700, H = 380, cx = W / 2, cy = H / 2 + 6, R = 130, k = C.length; if (k < 3) return "";
     const pt = (i, r) => [cx + r * Math.sin(2 * Math.PI * i / k), cy - r * Math.cos(2 * Math.PI * i / k)];

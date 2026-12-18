@@ -159,3 +159,8 @@ nav a.on{box-shadow:inset 0 3px 0 #ce1126}
  body.print-ix #ixWrap{border:0;padding:0;box-shadow:none}body.print-ix main{padding:0}
  body.print-ix{background:#fff}
 }
+
+/* tuiles chiffres clés de l'athlète (écart avec l'équipe) */
+.kpi em.kd{display:block;font-style:normal;font-size:12px;margin-top:4px;opacity:.95}.kpi em.kd.up{color:#7be3a3}.kpi em.kd.down{color:#ff9aa6}
+.kpi span i{font-style:normal;color:var(--gold)}
+body.ro .kpis{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
