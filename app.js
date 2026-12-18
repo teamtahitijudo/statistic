@@ -1010,8 +1010,8 @@ async function publish(btn){
 function selData(){
   const fam={};for(const [k,t] of Object.entries(TK))fam[k]=[t.f,t.l];
   const ath=athletes().map(name=>{const a=(S.athletes||[]).find(x=>x.name===name)||{};const comps=S.comps.filter(c=>c.athlete===name),ids=new Set(comps.map(c=>c.id)),cd=Object.fromEntries(comps.map(c=>[c.id,c]));
-    return{name,lat:a.lat||"",weight:a.weight||"",comps:comps.map(c=>({id:c.id,ev:c.name,cat:c.cat,place:c.place,dur:c.dur})),fights:S.fights.filter(f=>ids.has(f.compId)).map(f=>({c:f.compId,res:f.res,lat:f.lat,ev:f.ev||[],dur:f.dur||cd[f.compId].dur}))}}).filter(a=>a.fights.length);
-  return{fam,ath}}
+    return{name,lat:a.lat||"",weight:a.weight||"",comps:comps.map(c=>({id:c.id,ev:c.name,cat:c.cat,place:c.place,dur:c.dur})),fights:S.fights.filter(f=>ids.has(f.compId)).map(f=>({c:f.compId,res:f.res,lat:f.lat,ev:f.ev||[],dur:f.dur||cd[f.compId].dur,opp:f.opp||"",country:f.country||"",round:f.round||"",n:f.n}))}}).filter(a=>a.fights.length);
+  return{fam,ath,roster:(S.athletes||[]).map(a=>a.name)}}
 function openCodes(){renderCodes();openPanel("codesPanel")}
 function renderCodes(){
   ensureCodes();const all=athletes().map(n=>S.athletes.find(a=>a.name===n));

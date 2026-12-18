@@ -46,24 +46,48 @@ td.best{background:#fff6d6;font-weight:700}thead th{border-bottom:2px solid var(
 .strong b{display:block;margin-bottom:4px}.strong ul{margin:0;padding-left:18px;font-size:13px}
 .tag{display:inline-block;background:#fde6e8;color:var(--red);font:700 11px Inter;padding:3px 8px;border-radius:20px;letter-spacing:.6px;text-transform:uppercase}
 .note{color:var(--mut);font-size:13px}.ficheR{border-top:1px dashed var(--line);padding-top:10px;margin-top:10px}
+
+.tabs{display:flex;gap:6px;margin:0 0 14px;border-bottom:2px solid var(--line)}.tabs button{border:0;background:none;padding:10px 16px;font:700 18px "Barlow Condensed",sans-serif;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--red)}
+#topGrid.solo{grid-template-columns:1fr}
+.mx{border-collapse:separate;border-spacing:6px;margin:6px auto;width:auto!important}.mx th,.mx td{border-bottom:0!important}.mx thead th{border-bottom:0!important}.mx th{font:600 13px Inter;padding:4px 8px;text-align:center}.mx th.rh{text-align:right}
+.mx td{width:150px;height:64px;border-radius:10px;text-align:center;vertical-align:middle;background:#f3f1ee}
+.mx td.self{background:repeating-linear-gradient(45deg,#f3f1ee 0 6px,#ebe7e3 6px 12px)}
+.mx td b{display:block;font:700 22px "Barlow Condensed",sans-serif}.mx td small{color:var(--mut);font-size:12px}
+.mx td.w{background:#e3f3e9}.mx td.l{background:#fde6e8}.mx td.e{background:#fff6d6}
+.dotc{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:middle}
+table.lst{width:100%;border-collapse:collapse;font-size:14px}table.lst th,table.lst td{padding:8px;border-bottom:1px solid var(--line);text-align:left}table.lst thead th{border-bottom:2px solid var(--navy)}
+.res{display:inline-block;min-width:22px;text-align:center;font:700 12px Inter;padding:3px 6px;border-radius:6px;color:#fff}.res.V{background:#13834a}.res.D{background:var(--red)}
+.hdd{position:relative}.hddBtn{width:100%;text-align:left;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:15px Inter;cursor:pointer;display:flex;justify-content:space-between}
+.hddPanel{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px #0002;padding:8px;max-height:420px;overflow:auto}
+.hopt{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--ink);margin:0}.hopt:hover{background:#f3f1ee}.hopt small{margin-left:auto;color:var(--mut)}
+.hok{position:sticky;bottom:-8px;background:#fff;padding:8px 0 0}.hok button{width:100%;background:var(--blue);color:#fff;border:0;border-radius:10px;padding:10px;font:600 14px Inter;cursor:pointer}
+.hchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.hchip{border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px;background:#fff}
+.co{width:100%;border-collapse:collapse}.co th,.co td{padding:8px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle}.co thead th{border-bottom:2px solid var(--navy);text-align:center}.co td.c{text-align:center}.co td.none{color:#c9c3bd;text-align:center}
+.pill{display:inline-flex;gap:3px;flex-wrap:wrap;justify-content:center}.pill .res{cursor:help}
+.sumBars{display:grid;gap:10px;margin-top:8px}.sb{display:grid;grid-template-columns:200px 1fr 120px;gap:10px;align-items:center}
+.sbT{height:22px;border-radius:6px;overflow:hidden;display:flex;background:#f1efec}.sbT i{display:block;height:100%}
+@media(max-width:900px){.sb{grid-template-columns:1fr}.mx td{width:auto}}
 </style></head><body>
 <header><div class="wrap top"><div class="brand"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><div><small>Fédération Polynésienne de Judo</small><h1>Outil de sélection</h1></div></div><button class="hb" id="back">← Retour à l'espace entraîneur</button></div></header>
 <main>
 <p class="note" id="src">Chargement des données de l'espace entraîneur…</p>
-<div class="grid2">
+<div class="tabs" role="tablist"><button role="tab" class="on" data-tab="crit">Critères de comparaison</button><button role="tab" data-tab="h2h">Affrontements directs</button></div>
+<div class="grid2" id="topGrid">
  <div class="card"><h2>Athlètes à comparer</h2><p class="sub">Choisis le nombre d'athlètes, puis qui comparer.</p>
   <div class="seg" id="nSeg"><button data-n="2">2 athlètes</button><button data-n="3">3 athlètes</button><button data-n="4">4 athlètes</button></div>
   <div class="athRow" id="aths"></div>
   <div class="grid2" style="gap:10px;margin-top:4px"><div><label for="fEv">Compétition</label><select id="fEv"></select></div><div><label for="fCat">Catégorie</label><select id="fCat"></select></div></div>
  </div>
- <div class="card"><h2>Critères de comparaison</h2><p class="sub">Coche les critères dans le menu, rangés par catégorie.</p>
+ <div class="card" id="critCard"><h2>Critères de comparaison</h2><p class="sub">Coche les critères dans le menu, rangés par catégorie.</p>
   <div id="crit"></div>
   <button class="go" id="go">Lancer l'analyse comparative</button>
  </div>
 </div>
 <div id="out"></div>
+<div id="out2" hidden></div>
 </main>
-<script src="sel-core.js?v=202612172348"></script>
+<script src="sel-core.js?v=202612180016"></script>
 <script>
 const {TEAM,TEAM2,COL,TEAMC,TEAM2C}=SELC,isTeam=nm=>nm===TEAM||nm===TEAM2;
 const $=id=>document.getElementById(id),esc=SELC.esc;
@@ -83,21 +107,94 @@ function start(){
  const evs=[...new Set(D.ath.flatMap(a=>a.comps.map(c=>c.ev)))],cats=[...new Set(D.ath.flatMap(a=>a.comps.map(c=>c.cat)))];
  $("fEv").innerHTML='<option value="">Toutes les compétitions</option>'+evs.map(e=>`<option>${esc(e)}</option>`).join("");
  $("fCat").innerHTML='<option value="">Toutes les catégories</option>'+cats.map(e=>`<option>${esc(e)}</option>`).join("");
- $("nSeg").onclick=e=>{const b=e.target.closest("button");if(b){n=+b.dataset.n;renderSel();analyse()}};
- $("aths").onchange=e=>{sel[+e.target.dataset.i]=e.target.value;renderSel();analyse()};
- $("fEv").onchange=$("fCat").onchange=analyse;
+ $("nSeg").onclick=e=>{const b=e.target.closest("button");if(b){n=+b.dataset.n;H2H.picked=null;renderSel();refresh()}};
+ $("aths").onchange=e=>{sel[+e.target.dataset.i]=e.target.value;H2H.picked=null;renderSel();refresh()};
+ $("fEv").onchange=$("fCat").onchange=()=>{H2H.picked=null;refresh()};
  const m=SELC.menu($("crit"),chosen);
  $("go").onclick=()=>{m.close();analyse();$("out").scrollIntoView({behavior:"smooth"})};
  renderSel();analyse();
 }
+
+// ================== Affrontements directs ==================
+const H2H={picked:null};
+const stripA=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const cpN=s=>stripA(s).toUpperCase().replace(/[^A-Z]/g,"");
+const capsN=s=>stripA(s).replace(/-/g," ").split(/\s+/).filter(t=>t&&t===t.toUpperCase()&&/[A-Z]/.test(t)&&t.length>1).join(" ");
+const mmssH=sec=>Math.floor(sec/60)+":"+String(Math.round(sec%60)).padStart(2,"0");
+let OPP=null; // index des adversaires : clé -> libellé
+function oppIndex(){
+  const roster={};for(const nm of (D.roster||D.ath.map(a=>a.name))){const k=cpN(nm.split(" ").slice(1).join(" "));(roster[k]=roster[k]||[]).push(nm)}
+  const keyOf=f=>{const o=f.opp||"",c=f.country||"",sur=capsN(o)||stripA(o).toUpperCase(),k=cpN(sur);let pyf=null;
+    if(roster[k]){if(roster[k].length===1)pyf=roster[k][0];else pyf=roster[k].find(nm=>stripA(o).toUpperCase().includes(stripA(nm.split(" ")[0]).toUpperCase()))||null}
+    return pyf?{key:"PYF:"+pyf,label:pyf+" (PYF)"}:{key:k+"|"+c,label:sur+(c?` (${c})`:"")}};
+  const labels={},all=[];
+  for(const a of D.ath)for(const f of a.fights){const r=keyOf(f);f._k=r.key;if(!labels[r.key])labels[r.key]=r.label;all.push(f)}
+  // même nom sans pays -> rattaché au seul homonyme avec pays
+  const bySur={};for(const k of Object.keys(labels))if(!k.startsWith("PYF:"))(bySur[k.split("|")[0]]=bySur[k.split("|")[0]]||[]).push(k);
+  for(const ks of Object.values(bySur)){const wc=ks.filter(k=>!k.endsWith("|"));if(wc.length===1)for(const k of ks)if(k.endsWith("|")){for(const f of all)if(f._k===k)f._k=wc[0];delete labels[k]}}
+  OPP=labels;
+}
+function fightSum(f){
+  const sh={M:0,P:0},wz={M:0,P:0},cnt={M:{W:0,Y:0},P:{W:0,Y:0}};
+  const seq=[...(f.ev||[])].sort((x,y)=>(x.gs?1:0)-(y.gs?1:0)||(x.gs?(x.tm||0)-(y.tm||0):(y.tm||0)-(x.tm||0)));
+  for(const e of seq){if(e.k==="bless")return"blessure";let p=0;
+    if(e.t==="S"){sh[e.s]++;if(sh[e.s]>=3)p=10}if(e.t==="W")wz[e.s]++;if(e.t==="W"||e.t==="Y")cnt[e.s][e.t]++;
+    if(e.t==="I"||e.t==="H"||(e.t==="S"&&p)||(e.t==="W"&&wz[e.s]>=2)){const lab=(D.fam[e.k]||[0,""])[1],what={I:"Ippon",H:"Hansoku-make",S:"3e shido",W:"2 waza-ari"}[e.t];
+      const when=e.tm==null?"":e.gs?"GS "+mmssH(e.tm):mmssH((f.dur||4)*60-e.tm);return(e.s==="M"?"":"adv. : ")+what+((e.t==="I"||e.t==="W")&&lab?" · "+lab:"")+(when?" · "+when:"")}}
+  const sc=c=>[c.W?c.W+" waza-ari":"",c.Y?c.Y+" yuko":""].filter(Boolean).join(", ")||"0";
+  return"au tableau : "+sc(cnt.M)+" contre "+sc(cnt.P)+((f.ev||[]).some(e=>e.gs)?" (GS)":"")}
+function h2hFights(a,F){const ids=new Set(a.comps.filter(c=>(!F.ev||c.ev===F.ev)&&(!F.cat||c.cat===F.cat)).map(c=>c.id)),cm=Object.fromEntries(a.comps.map(c=>[c.id,c]));
+  return a.fights.filter(f=>ids.has(f.c)).map(f=>({...f,evn:cm[f.c].ev,cat:cm[f.c].cat}))}
+function h2h(){
+  if(!OPP)oppIndex();
+  const F={ev:$("fEv").value,cat:$("fCat").value};
+  const G=[...new Set(sel.slice(0,n).filter(nm=>!isTeam(nm)))].filter(nm=>D.ath.some(a=>a.name===nm)),COLG=Object.fromEntries(G.map((g,i)=>[g,COL[i%4]]));
+  const FA=Object.fromEntries(G.map(g=>[g,h2hFights(D.ath.find(a=>a.name===g),F)]));
+  const note=sel.slice(0,n).some(isTeam)?`<p class="note">« Toute l'équipe » n'est pas utilisée dans cet onglet : seuls les athlètes choisis sont comparés.</p>`:"";
+  if(G.length<2){$("out2").innerHTML=`<div class="card">${note}<p>Choisis au moins 2 athlètes.</p></div>`;return}
+  // 1. face-à-face (un combat noté des deux côtés ne compte qu'une fois)
+  const direct=(A,B)=>{const fa=FA[A].filter(f=>f._k==="PYF:"+B).map(f=>({...f}));const used=new Set();
+    for(const f of FA[B].filter(f=>f._k==="PYF:"+A)){const m=fa.findIndex((x,i)=>!used.has(i)&&x.evn===f.evn&&x.res!==f.res);if(m>=0){used.add(m);continue}fa.push({...f,res:f.res==="V"?"D":"V",sum:"vu par "+B+" : "+fightSum(f),seen:B})}
+    return fa};
+  const all=[];let mx=`<table class="mx"><thead><tr><th></th>${G.map(a=>`<th style="color:${COLG[a]}">${esc(a)}</th>`).join("")}</tr></thead><tbody>`;
+  G.forEach((A,i)=>{mx+=`<tr><th class="rh"><span class="dotc" style="--c:${COLG[A]}"></span>${esc(A)}</th>`;
+    G.forEach((B,j)=>{if(i===j){mx+=`<td class="self"></td>`;return}const L=direct(A,B),v=L.filter(f=>f.res==="V").length,d=L.length-v;if(i<j)L.forEach(f=>all.push({A,B,f}));
+      mx+=L.length?`<td class="${v>d?"w":v<d?"l":"e"}"><b>${v} – ${d}</b><small>${L.length} combat${L.length>1?"s":""}</small></td>`:`<td><small>jamais rencontrés</small></td>`});mx+=`</tr>`});
+  mx+=`</tbody></table><p class="note" style="text-align:center">Lecture : la ligne contre la colonne (victoires – défaites). Vert = avantage à la ligne.</p>`;
+  const lst=all.length?`<table class="lst"><thead><tr><th>Compétition</th><th>Tour</th><th>Combat</th><th>Vainqueur</th><th>Comment</th></tr></thead><tbody>${all.map(({A,B,f})=>{const w=f.res==="V"?A:B;return`<tr><td>${esc(f.evn)}<br><span class="note">${esc(f.cat)}</span></td><td>${esc(f.round||"—")}</td><td><span class="dotc" style="--c:${COLG[A]}"></span>${esc(A)} <span class="note">contre</span> <span class="dotc" style="--c:${COLG[B]}"></span>${esc(B)}</td><td><b style="color:${COLG[w]}">${esc(w)}</b></td><td class="note">${esc(f.sum||fightSum(f))}</td></tr>`}).join("")}</tbody></table>`:`<p class="note">Aucun affrontement direct entre ces athlètes${F.ev||F.cat?" pour ce filtre":""}.</p>`;
+  // 2. adversaires communs (rencontrés par au moins 2 des athlètes choisis, sauf eux-mêmes)
+  const met={};G.forEach(a=>FA[a].forEach(f=>{if(f._k.startsWith("PYF:")&&G.includes(f._k.slice(4)))return;((met[f._k]=met[f._k]||{})[a]=met[f._k][a]||[]).push(f)}));
+  const commons=Object.entries(met).filter(([k,v])=>Object.keys(v).length>=2).sort((a,b)=>Object.keys(b[1]).length-Object.keys(a[1]).length||Object.values(b[1]).flat().length-Object.values(a[1]).flat().length||OPP[a[0]].localeCompare(OPP[b[0]]));
+  if(!H2H.picked||!H2H.picked.every(k=>met[k]&&Object.keys(met[k]).length>=2))H2H.picked=commons.slice(0,6).map(c=>c[0]);
+  const P=H2H.picked;
+  const opts=commons.map(([k,v])=>`<label class="hopt" data-txt="${esc(OPP[k].toLowerCase())}"><input type="checkbox" data-k="${esc(k)}" ${P.includes(k)?"checked":""}><span>${esc(OPP[k])}</span><small>rencontré par ${Object.keys(v).length} · ${Object.values(v).flat().length} combats</small></label>`).join("");
+  const rows=P.map(k=>`<tr><td><b>${esc(OPP[k])}</b></td>${G.map(a=>{const L=met[k][a]||[];return L.length?`<td class="c"><span class="pill">${L.map(f=>`<span class="res ${f.res}" title="${esc(f.evn+(f.round?" · "+f.round:"")+" · "+fightSum(f))}">${f.res}</span>`).join("")}</span></td>`:`<td class="none">—</td>`}).join("")}</tr>`).join("");
+  const bars=G.map(a=>{const L=P.flatMap(k=>met[k][a]||[]),v=L.filter(f=>f.res==="V").length,d=L.length-v,o=P.filter(k=>met[k][a]).length;
+    return`<div class="sb"><div><span class="dotc" style="--c:${COLG[a]}"></span><b>${esc(a)}</b><br><span class="note">${o} adversaire${o>1?"s":""} sur ${P.length} rencontré${o>1?"s":""}</span></div><div class="sbT">${L.length?`<i style="width:${100*v/L.length}%;background:#13834a"></i><i style="width:${100*d/L.length}%;background:var(--red)"></i>`:""}</div><div><b>${L.length?Math.round(100*v/L.length)+" %":"—"}</b> <span class="note">${v} V – ${d} D</span></div></div>`}).join("");
+  $("out2").innerHTML=`<div class="card"><h2>Face-à-face</h2><p class="sub">Combats entre les athlètes choisis${F.ev||F.cat?" (filtre : "+esc([F.ev,F.cat].filter(Boolean).join(" · "))+")":""}.</p>${note}${mx}<h3 style="margin:14px 0 6px">Détail des affrontements directs</h3>${lst}</div>
+  <div class="card"><h2>Adversaires communs</h2><p class="sub">${commons.length} adversaire${commons.length>1?"s":""} rencontré${commons.length>1?"s":""} par au moins 2 des athlètes choisis. Choisis ceux à comparer.</p>
+   ${commons.length?`<div class="hdd" id="hdd"><button class="hddBtn" id="hddBtn" aria-expanded="false"><span>${P.length} adversaire${P.length>1?"s":""} choisi${P.length>1?"s":""}</span><span aria-hidden="true">▾</span></button><div class="hddPanel" id="hddPanel" hidden><input type="search" id="hq" placeholder="Rechercher un adversaire…" style="margin-bottom:6px">${opts}<div class="hok"><button id="hokB">Valider la sélection</button></div></div></div>
+   <div class="hchips">${P.map(k=>`<span class="hchip">${esc(OPP[k])}</span>`).join("")}</div>
+   <div class="grid2" style="margin-top:14px"><div><h3>Bilan contre ces adversaires</h3><div class="sumBars">${bars}</div><p class="note"><span class="dotc" style="--c:#13834a"></span>victoires <span class="dotc" style="--c:var(--red);margin-left:10px"></span>défaites</p></div>
+   <div><h3>Résultats adversaire par adversaire</h3><table class="co"><thead><tr><th style="text-align:left">Adversaire</th>${G.map(a=>`<th style="color:${COLG[a]}">${esc(a)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table><p class="note">Survole un V ou un D pour voir la compétition et comment le combat s'est terminé.</p></div></div>`:`<p class="note">Aucun adversaire commun${F.ev||F.cat?" pour ce filtre":""}.</p>`}</div>`;
+  if(commons.length){$("hddBtn").onclick=()=>{const p=$("hddPanel");p.hidden=!p.hidden;$("hddBtn").setAttribute("aria-expanded",String(!p.hidden))};
+    $("hq").oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("#hddPanel .hopt").forEach(o=>o.style.display=o.dataset.txt.includes(q)?"":"none")};
+    $("hokB").onclick=()=>{H2H.picked=[...document.querySelectorAll("#hddPanel input[data-k]:checked")].map(i=>i.dataset.k);h2h()}}
+}
+let tab="crit";
+function refresh(){if(tab==="h2h")h2h();else analyse()}
+document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b)return;tab=b.dataset.tab;
+  document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-selected",String(x===b))});
+  $("critCard").hidden=tab!=="crit";$("topGrid").classList.toggle("solo",tab!=="crit");$("out").hidden=tab!=="crit";$("out2").hidden=tab!=="h2h";refresh()};
+document.addEventListener("click",e=>{const p=$("hddPanel");if(p&&!p.hidden&&!e.target.closest("#hdd"))p.hidden=true});
 // Les données viennent de l'espace entraîneur (onglet qui a ouvert cette page) : rien n'est lu en ligne.
 const opener=window.opener;
 $("back").onclick=()=>{if(opener&&!opener.closed){opener.focus();window.close()}else location.href="admin.html"};
 window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.type!=="jstat-sel-data")return;
-  const first=!D;D=e.data.data;SELC.setData(D);
+  const first=!D;D=e.data.data;SELC.setData(D);OPP=null;
   if(sel.length<2||!D.ath.some(a=>a.name===sel[1]))sel=[TEAM,...D.ath.slice(0,3).map(a=>a.name)];
   $("src").textContent=`Données de l'espace entraîneur : ${D.ath.length} athlètes, ${D.ath.reduce((t,a)=>t+a.fights.length,0)} combats${e.data.dirty?" (y compris les modifications non publiées)":""}. Mis à jour le ${new Date().toLocaleString("fr-FR")}.`;
-  if(first)start();else{renderSel();analyse()}});
+  if(first)start();else{renderSel();refresh()}});
 if(opener&&!opener.closed)opener.postMessage({type:"jstat-sel-ready"},location.origin);
 else{$("src").innerHTML='Ouvre cet outil depuis l\'<a href="admin.html">espace entraîneur</a> (bouton « Outil de sélection ») : il utilise la base déchiffrée de l\'administrateur.';document.querySelector(".grid2").style.display="none"}
 </script></body></html>
