@@ -69,8 +69,8 @@ window.SELC = (function () {
     ["cs1", "tac", "Gagner les combats courts : moins d'1 min", "% de combats gagnés parmi ceux de moins d'1 min", pct, 1, s => s.c60 ? s.v60 / s.c60 : null, s => s.N ? Math.round(100 * s.c60 / s.N) + " % des combats" : ""],
     ["cs2", "tac", "Gagner les combats courts : moins de 2 min", "% de combats gagnés parmi ceux de moins de 2 min", pct, 1, s => s.c120 ? s.v120 / s.c120 : null, s => s.N ? Math.round(100 * s.c120 / s.N) + " % des combats" : ""],
     ["cs3", "tac", "Gagner les combats courts : moins de 3 min", "% de combats gagnés parmi ceux de moins de 3 min", pct, 1, s => s.c180 ? s.v180 / s.c180 : null, s => s.N ? Math.round(100 * s.c180 / s.N) + " % des combats" : ""],
-    ["cl3", "tac", "Gagner les combats longs : plus de 3 min", "% de combats gagnés parmi ceux de plus de 3 min", pct, 1, s => s.l180 ? s.vl180 / s.l180 : null, s => s.N ? Math.round(100 * s.l180 / s.N) + " % des combats" : ""],
-    ["cl4", "tac", "Gagner les combats longs : plus de 4 min", "% de combats gagnés parmi ceux de plus de 4 min (golden score)", pct, 1, s => s.l240 ? s.vl240 / s.l240 : null, s => s.N ? Math.round(100 * s.l240 / s.N) + " % des combats" : ""],
+    ["cl3", "tac", "Gagner les combats longs : 3 min ou plus", "% de combats gagnés parmi ceux de 3 min ou plus (jusqu'au golden score)", pct, 1, s => s.l180 ? s.vl180 / s.l180 : null, s => s.N ? Math.round(100 * s.l180 / s.N) + " % des combats" : ""],
+    ["cl4", "tac", "Gagner les combats longs : 4 min ou plus", "% de combats gagnés parmi ceux de 4 min ou plus (4 min pleines + tous les golden score)", pct, 1, s => s.l240 ? s.vl240 / s.l240 : null, s => s.N ? Math.round(100 * s.l240 / s.N) + " % des combats" : ""],
     ["rythme", "tac", "Rythme du combat", "points marqués et pris par minute de combat (graphiques)", null, 0, s => null],
   ];
   const curve = (s, side) => { const m = side === "M" ? s.minM : s.minP, g = side === "M" ? s.gsM : s.gsP; if (!s.N) return null; return [0, m[0] / s.N, m[1] / s.N, m[2] / s.N, m[3] / s.N, g / s.N] };
@@ -118,7 +118,8 @@ window.SELC = (function () {
       const fd = endE && endE.tm != null ? (endE.gs ? D0 + endE.tm : D0 - endE.tm) : D0 + (gs ? gsMax : 0);
       s.durT += fd;
       if (fd < 60) { s.c60++; if (win) s.v60++ } if (fd < 120) { s.c120++; if (win) s.v120++ } if (fd < 180) { s.c180++; if (win) s.v180++ }
-      if (fd > 180) { s.l180++; if (win) s.vl180++ } if (fd > 240) { s.l240++; if (win) s.vl240++ }
+      // combats longs : 3 min ou plus (jusqu'au golden score) ; 4 min ou plus (4 min pleines + tout combat allé au golden score)
+      if (fd >= 180 || gs) { s.l180++; if (win) s.vl180++ } if (fd >= 240 || gs) { s.l240++; if (win) s.vl240++ }
       if (win && dcs) {
         if (dcs.t === "I" || dcs.t === "W") { s.wI++; if ((D.fam[dcs.k] || [])[0] === "nw") s.wIS++; else s.wID++; if (dcs.t === "W") s.w2W++ } else s.wH++;
         if (!dcs.gs && dcs.tm != null) { const el = D0 - dcs.tm; if (el < 60) s.w60++; if (el < 120) s.w120++ }
@@ -245,7 +246,7 @@ window.SELC = (function () {
     const mx = k => { const m = Math.max(...[me, T].filter(Boolean).flatMap(a => a[k] || [0])); return m <= 1 ? 1 : m <= 2.5 ? 2.5 : Math.ceil(m * 2) / 2 };
     const leg = (fill) => `<div class="sx-rleg">${T ? `<span><i class="dash"></i>Équipe</span>` : ""}<span><i style="background:${fill}"></i>${esc(me.nm)}</span></div>`;
     const chart = (k, title, fill) => `<div class="sx-rchart">${leg(fill)}${areaChart([{ fill, vals: me[k] }, ...(T ? [{ c: "#0a5c8f", vals: T[k], team: 1 }] : [])], title, "#ce1126", mx(k))}</div>`;
-    const rows = [["cs1", "Moins d'1 min"], ["cs2", "Moins de 2 min"], ["cs3", "Moins de 3 min"], ["cl3", "Plus de 3 min"], ["cl4", "Plus de 4 min"]];
+    const rows = [["cs1", "Moins d'1 min"], ["cs2", "Moins de 2 min"], ["cs3", "Moins de 3 min"], ["cl3", "3 min ou plus <small>(jusqu'au golden score)</small>"], ["cl4", "4 min ou plus <small>(4 min + golden score)</small>"]];
     const pc = v => v == null ? "—" : Math.round(v * 100) + " %";
     const barr = (v, col, dash) => `<span class="sx-mini"><i style="width:${v == null ? 0 : Math.max(2, v * 100)}%;background:${dash ? `repeating-linear-gradient(45deg,${col} 0 5px,#33506b88 5px 10px)` : col}"></i></span>`;
     const tab = `<table class="sx-dur"><thead><tr><th>Durée du combat</th><th>Fréquence<br><small>% des combats</small></th><th>Capacité à gagner<br><small>% de victoires</small></th></tr></thead><tbody>${rows.map(([k, l], i) => {
@@ -336,7 +337,7 @@ window.SELC = (function () {
 .sx-rleg{display:flex;gap:14px;justify-content:flex-end;font-size:12px;color:#1b1a1f;margin:0 6px 2px}.sx-rleg span{display:flex;align-items:center;gap:5px}.sx-rleg i{width:12px;height:12px;border-radius:3px;display:inline-block}.sx-rleg i.dash{border:2px dashed #0a5c8f;width:12px;height:12px;background:#fff;border-radius:2px}
 .sx-rchart{border:1px solid var(--sx-line);border-radius:10px;padding:8px}
 .sx-dur{width:100%;border-collapse:collapse;font-size:14px}.sx-dur th{text-align:left;font-size:13px;padding:6px;border-bottom:2px solid #0b2a45}.sx-dur th small{font-weight:400;color:var(--sx-mut)}
-.sx-dur td{padding:6px;border-bottom:1px solid var(--sx-line);vertical-align:middle}.sx-dur tr.sx-sep td{font:700 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.6px;color:#0b2a45;background:#f6f4f1}
+.sx-dur td small{display:block;color:var(--sx-mut);font-size:11px}.sx-dur td{padding:6px;border-bottom:1px solid var(--sx-line);vertical-align:middle}.sx-dur tr.sx-sep td{font:700 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.6px;color:#0b2a45;background:#f6f4f1}
 .sx-dv{display:flex;align-items:center;gap:8px}.sx-dv b{min-width:42px;font-size:14px}.sx-dv.t span{font-size:12px;color:var(--sx-mut)}.sx-mini{flex:1;max-width:160px;height:10px;background:#f1efec;border-radius:5px;overflow:hidden}.sx-mini i{display:block;height:100%;border-radius:5px}
 @media(max-width:600px){.sx-mini{display:none}.sx-dur{display:table!important;font-size:13px}.sx-dur td,.sx-dur th{padding:5px 3px;white-space:normal!important}.sx-dv{gap:4px}.sx-dv b{min-width:0}.sx-dv.t span{font-size:11px}}
 .sx-fiche{border-top:1px dashed var(--sx-line);padding-top:10px;margin-top:10px}
