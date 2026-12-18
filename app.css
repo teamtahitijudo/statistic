@@ -174,3 +174,17 @@ body.ro .kpis{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
 .h2aT{width:100%;font-size:13px;margin-top:6px}.h2aT th,.h2aT td{text-align:center;padding:6px 4px}.h2aT td:first-child{text-align:left;white-space:nowrap}.h2aT i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
 .h2aRow{cursor:pointer}.h2aRow:hover td{background:var(--bg)}
 #v-h2h .card{margin-bottom:16px}
+/* téléphone : les tableaux larges défilent dans leur cadre au lieu de dépasser de l'écran */
+.card,.grid>*{min-width:0}
+@media(max-width:760px){
+ main table,.selx .sx-tab{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+ main table th{white-space:nowrap}
+ main table td:first-child{white-space:normal;min-width:96px}
+ main table td.note{min-width:160px}
+ .techT{display:table!important;width:100%}.techT th:nth-child(2),.techT td:nth-child(2){display:none}
+ .techT td,.techT th{padding:6px 3px;font-size:13px}
+ .techT .pbar{min-width:64px;gap:4px}.techT .pbar em{min-width:2.6em;font-size:12px}
+ .techT td:first-child{min-width:0;word-break:break-word;hyphens:auto}
+ .h2aT{font-size:12px}.h2aT th,.h2aT td{padding:4px 3px}
+ .sx-okRow{position:static}
+}
