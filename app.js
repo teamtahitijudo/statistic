@@ -875,7 +875,7 @@ async function athleteBoot(){
 }
 
 // ---------- profil graphique et export individualisé (espace athlète) ----------
-const PROFIL_CRIT=["N","dur","win","div","sp0","sp1","sp2","defNw","shM","shP"];
+const PROFIL_CRIT=["N","dur","win","vsE","vsL","natio","div","sp0","sp1","sp2","defNw","shM","shP"];
 let ixChosen=new Set(PROFIL_CRIT),ixMenuCtl=null,ixShown=false;
 function athData(){const d=selData();SELC.setData(d);return d}
 function athCompare(scope,F2){ // l'athlète et la moyenne de l'équipe sur le même périmètre

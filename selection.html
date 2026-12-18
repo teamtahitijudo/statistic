@@ -87,11 +87,11 @@ table.lst{width:100%;border-collapse:collapse;font-size:14px}table.lst th,table.
 <div id="out"></div>
 <div id="out2" hidden></div>
 </main>
-<script src="sel-core.js?v=202612180016"></script>
+<script src="sel-core.js?v=202612180023"></script>
 <script>
 const {TEAM,TEAM2,COL,TEAMC,TEAM2C}=SELC,isTeam=nm=>nm===TEAM||nm===TEAM2;
 const $=id=>document.getElementById(id),esc=SELC.esc;
-let D=null,n=4,sel=[TEAM],chosen=new Set(["N","dur","win","div","sp0","sp1","sp2","defNw","shM","shP"]);
+let D=null,n=4,sel=[TEAM],chosen=new Set(["N","dur","win","vsE","vsL","natio","div","sp0","sp1","sp2","defNw","shM","shP"]);
 function renderSel(){
  document.querySelectorAll("#nSeg button").forEach(b=>b.classList.toggle("on",+b.dataset.n===n));
  let ki=0;const cs=Array.from({length:n},(_,i)=>sel[i]===TEAM?TEAMC:sel[i]===TEAM2?TEAM2C:COL[ki++%4]);
