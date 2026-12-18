@@ -68,11 +68,30 @@ table.lst{width:100%;border-collapse:collapse;font-size:14px}table.lst th,table.
 .sumBars{display:grid;gap:10px;margin-top:8px}.sb{display:grid;grid-template-columns:200px 1fr 120px;gap:10px;align-items:center}
 .sbT{height:22px;border-radius:6px;overflow:hidden;display:flex;background:#f1efec}.sbT i{display:block;height:100%}
 @media(max-width:900px){.sb{grid-template-columns:1fr}.mx td{width:auto}}
+
+.pdfBtn{margin-left:auto;align-self:center;background:var(--blue);color:#fff;border:0;border-radius:10px;padding:9px 14px;font:600 14px Inter,sans-serif;cursor:pointer}
+.tabs button.pdfBtn{color:#fff;border-bottom:0;margin-bottom:6px}
+.printHead{display:flex;gap:14px;align-items:center;border-bottom:3px solid var(--gold);padding-bottom:10px;margin-bottom:14px}
+.printHead img{width:58px;height:58px;border-radius:50%}.printHead h1{font-size:26px;color:var(--ink)}.printHead .ph-a{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;font-size:13px}
+.printHead .ph-a span{display:flex;align-items:center;gap:5px}.printHead .ph-a i{width:11px;height:11px;border-radius:3px;display:inline-block}
+@media print{
+ @page{size:A4;margin:12mm}
+ body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ header,.tabs,#topGrid,#src,.hdd,.sx-dd,#back{display:none!important}
+ .printHead{display:flex!important}
+ main{padding:0;max-width:none}
+ .card,.sx-card{break-inside:auto;box-shadow:none}
+ .sx-crit,.sx-strong>div,.selx svg,.sx-fiche,.mx,.co tr,.lst tr,.sx-nat tr,.sx-dur tr{break-inside:avoid}
+ h2{break-after:avoid}
+ .sx-nat td{min-width:0!important;padding:4px!important}.sx-nat{font-size:11px!important}.selx div[style*="overflow-x"],.tw{overflow:visible!important}
+ .sx-grid2{grid-template-columns:1fr 1fr}
+}
 </style></head><body>
 <header><div class="wrap top"><div class="brand"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><div><small>Fédération Polynésienne de Judo</small><h1>Outil de sélection</h1></div></div><button class="hb" id="back">← Retour à l'espace entraîneur</button></div></header>
 <main>
 <p class="note" id="src">Chargement des données de l'espace entraîneur…</p>
-<div class="tabs" role="tablist"><button role="tab" class="on" data-tab="crit">Critères de comparaison</button><button role="tab" data-tab="h2h">Affrontements directs</button></div>
+<div class="tabs" role="tablist"><button role="tab" class="on" data-tab="crit">Critères de comparaison</button><button role="tab" data-tab="h2h">Affrontements directs</button><button type="button" id="pdfBtn" class="pdfBtn">Exporter le rapport (PDF)</button></div>
+<div id="printHead" class="printHead" hidden></div>
 <div class="grid2" id="topGrid">
  <div class="card"><h2>Athlètes à comparer</h2><p class="sub">Choisis le nombre d'athlètes, puis qui comparer.</p>
   <div class="seg" id="nSeg"><button data-n="2">2 athlètes</button><button data-n="3">3 athlètes</button><button data-n="4">4 athlètes</button></div>
@@ -87,7 +106,7 @@ table.lst{width:100%;border-collapse:collapse;font-size:14px}table.lst th,table.
 <div id="out"></div>
 <div id="out2" hidden></div>
 </main>
-<script src="sel-core.js?v=202612180249"></script>
+<script src="sel-core.js?v=202612180256"></script>
 <script>
 const {TEAM,TEAM2,COL,TEAMC,TEAM2C}=SELC,isTeam=nm=>nm===TEAM||nm===TEAM2;
 const $=id=>document.getElementById(id),esc=SELC.esc;
@@ -187,6 +206,22 @@ document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button[dat
   document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-selected",String(x===b))});
   $("critCard").hidden=tab!=="crit";$("topGrid").classList.toggle("solo",tab!=="crit");$("out").hidden=tab!=="crit";$("out2").hidden=tab!=="h2h";refresh()};
 document.addEventListener("click",e=>{const p=$("hddPanel");if(p&&!p.hidden&&!e.target.closest("#hdd"))p.hidden=true});
+
+// ---------- export du rapport en PDF (impression du navigateur) ----------
+$("pdfBtn").onclick=()=>{
+  if(!D)return;
+  if(tab==="h2h"){if(!$("out2").innerHTML.trim())h2h()}else{if(!$("out").innerHTML.trim())analyse()}
+  const F={ev:$("fEv").value,cat:$("fCat").value};let k=0;
+  const prof=sel.slice(0,n).map(nm=>({nm,c:nm===TEAM?TEAMC:nm===TEAM2?TEAM2C:COL[k++%4],team:isTeam(nm)})).filter(p=>tab!=="h2h"||!p.team);
+  const crit=SELC.CRIT.filter(c=>chosen.has(c[0])).length;
+  $("printHead").innerHTML=`<img src="logo.png" alt=""><div><small style="color:#b8860b;font:600 11px Inter;letter-spacing:1.4px;text-transform:uppercase">Fédération Polynésienne de Judo · Outil de sélection</small>
+    <h1>${tab==="h2h"?"Rapport · Affrontements directs":"Rapport · Critères de comparaison"}</h1>
+    <div class="ph-a">${prof.map(p=>`<span><i style="background:${p.c}"></i><b>${esc(p.nm)}</b></span>`).join("")}</div>
+    <div class="note" style="margin-top:4px">${esc([F.ev||"Toutes les compétitions",F.cat||"Toutes les catégories"].join(" · "))}${tab==="h2h"?"":` · ${crit} critère${crit>1?"s":""}`} · édité le ${new Date().toLocaleDateString("fr-FR")}</div></div>`;
+  $("printHead").hidden=false;
+  const old=document.title;document.title=(tab==="h2h"?"Affrontements directs":"Rapport de sélection")+" - "+prof.filter(p=>!p.team).map(p=>p.nm).join(", ");
+  setTimeout(()=>{window.print();document.title=old;$("printHead").hidden=true},80);
+};
 // Les données viennent de l'espace entraîneur (onglet qui a ouvert cette page) : rien n'est lu en ligne.
 const opener=window.opener;
 $("back").onclick=()=>{if(opener&&!opener.closed){opener.focus();window.close()}else location.href="admin.html"};

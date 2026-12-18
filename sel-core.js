@@ -351,7 +351,7 @@ window.SELC = (function () {
 .sx-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.sx-chip{border:1px solid var(--sx-line);border-left:4px solid var(--gc);border-radius:8px;padding:4px 8px;font-size:13px;background:#fff;color:var(--sx-ink)}
 .sx-title{font-family:"Barlow Condensed",sans-serif;font-size:26px;margin:0 0 10px}
 .sx-print-head{display:flex;gap:12px;align-items:center}.sx-print-head img{border-radius:50%}
-@media print{.sx-card{border-color:#ddd;box-shadow:none;break-inside:auto}.sx-ddPanel{display:none}.sx-crit,.sx-strong>div,.sx-score,.selx svg,.sx-fiche,.sx-print-head{break-inside:avoid}.sx-grid2{grid-template-columns:1fr 1fr}.sx-card h2{break-after:avoid}}
+@media print{.sx-nat td{min-width:0!important;padding:4px!important}.sx-nat{font-size:11px}.sx-card{border-color:#ddd;box-shadow:none;break-inside:auto}.sx-ddPanel{display:none}.sx-crit,.sx-strong>div,.sx-score,.selx svg,.sx-fiche,.sx-print-head{break-inside:avoid}.sx-grid2{grid-template-columns:1fr 1fr}.sx-card h2{break-after:avoid}}
 `;
   if (!document.getElementById("selx-css")) { const st = document.createElement("style"); st.id = "selx-css"; st.textContent = css; document.head.appendChild(st) }
 
