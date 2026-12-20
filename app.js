@@ -163,7 +163,7 @@ const fv=(v,kind)=>v==null||!Number.isFinite(v)?"–":kind==="%"?fp(v):kind==="n
 function cmpRows(me,eq){return CMP_KEYS.map(([lbl,f,dir,kind])=>{const a=me?f(me):null,b=eq?f(eq):null;let d=null,tone="";
   if(a!=null&&b!=null){d=a-b;const tol=kind==="%"?5:Math.abs(b)*0.1+0.01;if(dir)tone=d*dir>tol?"g":d*dir<-tol?"b":""}
   return{lbl,me:a,eq:b,d,tone,kind,txtMe:fv(a,kind),txtEq:fv(b,kind),txtD:d==null?"":(d>0?"+":d<0?"−":"")+(kind==="%"?Math.round(Math.abs(d))+" pts":fv(Math.abs(d),kind))}})}
-const RADAR_FAM=[["arr","Arrière"],["ctr","Contres"],["avt","Avant"],["nw","Ne-waza"],["bal","Balayages"]]; // Arrière en haut, contres à droite, avant / sol en bas, balayages à gauche
+const RADAR_FAM=[["arr","Arrière"],["ctr","Contres"],["avt","Avant"],["bal","Balayages"]]; // tachi waza seulement : arrière en haut, contres à droite, avant en bas, balayages à gauche
 function report(){
   const {cs,fights}=scoped(F),st=stats(fights),N=st.N,gv=PC(st.V,N);
   const n4=fights.filter(f=>+f.dur!==3).length||1;
@@ -196,7 +196,7 @@ function report(){
 let radarMode="fam";
 function radarData(R){
   if(radarMode==="fam")return{axes:RADAR_FAM.map(([k,l])=>{const f=R.fam.find(x=>x.k===k);return{lbl:l,m:f.m,p:f.p}}),unit:"pts / combat"};
-  const all={};for(const s of ["M","P"])for(const t of (s==="M"?R.techM:R.techP)){all[t.k]=all[t.k]||{lbl:t.lbl,m:0,p:0};all[t.k][s==="M"?"m":"p"]=t.n}
+  const all={};for(const s of ["M","P"])for(const t of (s==="M"?R.techM:R.techP)){if(t.k==="nw"||(TK[t.k]&&(TK[t.k].f==="nw"||TK[t.k].f==="san")))continue;all[t.k]=all[t.k]||{lbl:t.lbl,m:0,p:0};all[t.k][s==="M"?"m":"p"]=t.n}
   return{axes:Object.values(all).sort((a,b)=>(b.m+b.p)-(a.m+a.p)).slice(0,8),unit:"nombre de scores"};
 }
 function radarSVG(axes,team){
@@ -252,8 +252,8 @@ function renderStats(){
   <div class="card wide"><h2>À retenir</h2><p class="sub">Lecture rapide. Le taux de victoire global sert de référence : <b>${fp(gv)}</b>${C&&C.win!=null?` (${esc(C.short)} : ${fp(C.win)})`:""}.</p>
    <div class="ins">${R.ins.map(i=>`<div class="in ${i.tone}"><b>${esc(i.big)}</b><span>${esc(i.txt)}</span></div>`).join("")}</div></div>
   <div class="card"><h2>Comparaison avec le collectif</h2><p class="sub">${C?`${who} face à ${esc(C.label)}. Écart bleu : mieux que le collectif, rouge : moins bien.`:"Aucune référence d'équipe : ajoute d'autres athlètes ou renseigne la référence en bas de page."}</p>${cmpTable}</div>
-  <div class="card"><h2>Radar technique</h2><p class="sub">${radarMode==="fam"?"Points par combat, par famille.":"Les 8 techniques les plus présentes, en nombre de scores."}</p>
-   <div class="chips" id="rdMode" style="margin-bottom:6px"><button class="chip ${radarMode==="fam"?"on":""}" data-rm="fam">Familles</button><button class="chip ${radarMode==="tech"?"on":""}" data-rm="tech">Techniques</button></div>
+  <div class="card"><h2>Radar technique</h2><p class="sub">${radarMode==="fam"?"Tachi waza : points par combat, par famille de techniques debout.":"Tachi waza : les 8 techniques debout les plus présentes, en nombre de scores."}</p>
+   <div class="chips" id="rdMode" style="margin-bottom:6px"><button class="chip ${radarMode==="fam"?"on":""}" data-rm="fam">Familles</button><button class="chip ${radarMode==="tech"?"on":""}" data-rm="tech">Tachi waza</button></div>
    <div class="legend"><span>Marqués</span><span class="r">Pris</span>${teamAx&&teamAx.every(v=>v!=null)?`<span class="t">${esc(C.short)} (marqués)</span>`:""}</div>${radarSVG(rd.axes,teamAx)}</div>
   <div class="card"><h2>Analyse tactique</h2><p class="sub">Fréquence : part des combats où la situation se produit. Pastille : % de victoires (bleue si 10 points au-dessus de la moyenne, rouge si 10 points en dessous).${C&&C.tact?" Trait noir et « éq. » : collectif.":""}</p>
    <table><thead><tr><th>Situation</th><th>Fréquence</th><th class="n">% V</th></tr></thead><tbody>${tRows}</tbody></table></div>
@@ -352,7 +352,7 @@ async function exportPdf(btn){
   if(y>200){doc.addPage();y=18}
   h2("Radar technique");
   const keep=radarMode;radarMode="fam";const ra=radarData(R).axes;radarMode="tech";const rb=radarData(R).axes;radarMode=keep;
-  const tAx=R.cmp&&R.cmp.fam?RADAR_FAM.map(([k])=>(R.cmp.fam[k]||{}).m):null;radar(ra,M+42,y+44,28,"Familles (pts / combat)",tAx&&tAx.every(v=>v!=null)?tAx:null);radar(rb,W-M-48,y+44,28,"8 techniques (nb de scores)");
+  const tAx=R.cmp&&R.cmp.fam?RADAR_FAM.map(([k])=>(R.cmp.fam[k]||{}).m):null;radar(ra,M+42,y+44,28,"Tachi waza · familles (pts / c.)",tAx&&tAx.every(v=>v!=null)?tAx:null);radar(rb,W-M-48,y+44,28,"Tachi waza · 8 techniques (nb de scores)");
   doc.setFontSize(8);doc.setFillColor(...BLUE);doc.rect(M,y+84,3,3,"F");doc.setTextColor(...INK);doc.text("Marqués",M+5,y+86.5);doc.setFillColor(...RED);doc.rect(M+24,y+84,3,3,"F");doc.text("Pris",M+29,y+86.5);if(R.cmp){doc.setDrawColor(...INK);doc.setLineDashPattern([1.2,1],0);doc.line(M+42,y+85.5,M+50,y+85.5);doc.setLineDashPattern([],0);doc.text(txt(R.cmp.label+" (marqués)"),M+52,y+86.5)}
   y+=94;
   const table=(title,head,body,opts={})=>{h2(title);doc.autoTable(Object.assign({startY:y,head:[head.map(txt)],body:body.map(r=>r.map(c=>txt(c==null?"":c))),margin:{left:M,right:M},styles:{font:"helvetica",fontSize:8.5,cellPadding:1.6,textColor:INK},headStyles:{fillColor:BLUE,textColor:255},alternateRowStyles:{fillColor:[244,246,251]}},opts));y=doc.lastAutoTable.finalY+8};
