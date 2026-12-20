@@ -218,11 +218,9 @@ function radarSVG(axes,team){
 // ---------- Analyse tactique en compétences (anneaux) ----------
 // [titre, [[index tact, "f"=fréquence | "w"=% victoires, libellé, sens (1 = plus haut mieux, -1 = plus bas mieux)], …]]
 const TACT_COMP=[
-  ["Ouvrir le score",[[0,"f","Capacité à marquer en premier",1],[0,"w","Capacité à s'imposer quand je marque en premier",1]]],
-  ["Réagir quand l'adversaire marque",[[1,"f","Fréquence où l'adversaire marque en premier <small>(plus bas = mieux)</small>",-1],[1,"w","Capacité à renverser quand l'adversaire marque en premier",1]]],
-  ["Gagner la bataille des shidos",[[7,"f","Capacité à obtenir le 1er shido (à 0-0)",1],[7,"w","Capacité à gagner quand j'obtiens le 1er shido",1],[8,"w","Capacité à gagner quand je prends le 1er shido",1]]],
-  ["Gérer la dernière minute",[[2,"w","Capacité à conserver l'avantage",1],[3,"w","Capacité à revenir quand je suis mené",1],[4,"w","Capacité à faire la différence à égalité",1]]],
-  ["Gérer les pénalités et le golden score",[[5,"w","Capacité à exploiter 2 shidos adverses",1],[6,"w","Capacité à gagner avec 2 shidos pris",1],[9,"w","Capacité à gagner au golden score",1]]]
+  ["Compétences liées à l'ouverture du score",[[0,"f","Marquer en premier",1],[0,"w","Gagner après avoir marqué en premier",1],[1,"f","L'adversaire marque en premier",-1,"plus bas = mieux"],[1,"w","Renverser après le 1er score adverse",1]]],
+  ["Compétences liées à la gestion du score",[[2,"w","Conserver l'avantage",1,"mène à 1 min de la fin"],[3,"w","Revenir au score",1,"mené à 1 min de la fin"],[4,"w","Faire la différence",1,"égalité à 1 min de la fin"],[9,"w","Gagner au golden score",1]]],
+  ["Compétences liées à la gestion des shidos",[[7,"f","Obtenir le 1er shido",1,"à 0-0"],[7,"w","Gagner après le 1er shido obtenu",1],[8,"w","Gagner après le 1er shido pris",1],[5,"w","Exploiter 2 shidos adverses",1],[6,"w","Gagner avec 2 shidos pris",1]]]
 ];
 function tactRing(v,eq,dir){
   const r=30,c=2*Math.PI*r,val=v==null?0:Math.max(0,Math.min(100,v));
@@ -232,11 +230,11 @@ function tactRing(v,eq,dir){
 }
 function tactVisual(R,C){
   const N=R.N,CT=C&&C.tact;
-  return`<div class="tcomp">${TACT_COMP.map(([t,items])=>`<div class="tblock"><h3>${t}</h3>${items.map(([i,k,lbl,dir])=>{
+  return`<div class="tcomp">${TACT_COMP.map(([t,items])=>`<section class="tblock"><h3>${t}</h3><div class="tgrid">${items.map(([i,k,lbl,dir,hint])=>{
     const r=R.tact[i],e=CT?CT[i]:null,v=k==="f"?r.freq:(r.tot?r.win:null),ev=e?(k==="f"?e.freq:e.win):null;
-    const base=k==="f"?`${r.tot} combat${r.tot>1?"s":""} sur ${N}`:(r.tot?`${r.v} V sur ${r.tot} combat${r.tot>1?"s":""}`:"situation jamais rencontrée");
+    const base=k==="f"?`${r.tot} / ${N} combats`:(r.tot?`${r.v} V / ${r.tot} combat${r.tot>1?"s":""}`:"jamais rencontré");
     const d=v!=null&&ev!=null?v-ev:null,g=d==null?"":(d*dir>=5?"g":d*dir<=-5?"b":"");
-    return`<div class="titem">${tactRing(v,ev,dir)}<div><b>${lbl}</b><span class="note">${base}</span>${ev!=null?`<span class="teq">${esc(C.short)} ${fp(ev)}${d!=null?` <i class="${g}">${d>0?"+":""}${Math.round(d)} pts</i>`:""}</span>`:""}</div></div>`}).join("")}</div>`).join("")}</div>`;
+    return`<div class="titem">${tactRing(v,ev,dir)}<b>${lbl}</b>${hint?`<small class="thint">${hint}</small>`:""}<span class="note">${base}</span>${ev!=null?`<span class="teq">${esc(C.short)} ${fp(ev)}${d!=null?` · <i class="${g}">${d>0?"+":""}${Math.round(d)} pts</i>`:""}</span>`:""}</div>`}).join("")}</div></section>`).join("")}</div>`;
 }
 const pill=(w,gv)=>w==null?'<span class="pill">–</span>':`<span class="pill ${w>=gv+10?"g":w<=gv-10?"b":""}">${fp(w)}</span>`;
 const freqCell=(f,t,N,eq)=>bar(f||0,100,false,`${fp(f)} <span class="note">${t}/${N}</span>`,eq).replace('class="pbar ','class="pbar f ');
@@ -278,7 +276,7 @@ function renderStats(){
   <div class="card"><h2>Radar technique</h2><p class="sub">${radarMode==="fam"?"Tachi waza : points par combat, par famille de techniques debout.":"Tachi waza : les 8 techniques debout les plus présentes, en nombre de scores."}</p>
    <div class="chips" id="rdMode" style="margin-bottom:6px"><button class="chip ${radarMode==="fam"?"on":""}" data-rm="fam">Familles</button><button class="chip ${radarMode==="tech"?"on":""}" data-rm="tech">Tachi waza</button></div>
    <div class="legend"><span>Marqués</span><span class="r">Pris</span>${teamAx&&teamAx.every(v=>v!=null)?`<span class="t">${esc(C.short)} (marqués)</span>`:""}</div>${radarSVG(rd.axes,teamAx)}</div>
-  <div class="card full"><h2>Analyse tactique · compétences</h2><p class="sub">Chaque anneau mesure une compétence tactique en %. ${C&&C.tact?`Trait noir sur l'anneau : ${esc(C.label)}. Anneau vert : au moins 5 points mieux que la référence ; rouge : au moins 5 points moins bien.`:""}</p>
+  <div class="card full"><h2>Analyse tactique · compétences</h2><p class="sub">Chaque anneau = une compétence, en %. ${C&&C.tact?`Trait noir : ${esc(C.label)}. Vert : 5 points ou plus au-dessus ; rouge : 5 points ou plus en dessous.`:""}</p>
    ${tactVisual(R,C)}
    <details style="margin-top:12px"><summary class="note">Tableau détaillé des situations</summary><p class="note">Fréquence : part des combats où la situation se produit. Pastille : % de victoires (bleue si 10 points au-dessus de la moyenne, rouge si 10 points en dessous).</p>
    <div class="tw"><table><thead><tr><th>Situation</th><th>Fréquence</th><th class="n">% V</th></tr></thead><tbody>${tRows}</tbody></table></div></details></div>
