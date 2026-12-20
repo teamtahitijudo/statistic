@@ -70,7 +70,9 @@ table.lst{width:100%;border-collapse:collapse;font-size:14px}table.lst th,table.
 @media(max-width:900px){.sb{grid-template-columns:1fr}.mx td{width:auto}}
 
 .pdfBtn{margin-left:auto;align-self:center;background:var(--blue);color:#fff;border:0;border-radius:10px;padding:9px 14px;font:600 14px Inter,sans-serif;cursor:pointer}
-.tabs button.pdfBtn{color:#fff;border-bottom:0;margin-bottom:6px}
+.tabs button.pdfBtn{background:var(--blue)!important;color:#fff!important;border:0!important;border-radius:10px;padding:9px 16px;margin-bottom:6px;font:600 14px Inter,sans-serif;letter-spacing:0;text-transform:none}
+.tabs button.pdfBtn:hover{background:var(--navy)!important}
+.tabs button.pdfBtn::before{content:"⤓  "}
 .printHead{display:flex;gap:14px;align-items:center;border-bottom:3px solid var(--gold);padding-bottom:10px;margin-bottom:14px}
 .printHead img{width:58px;height:58px;border-radius:50%}.printHead h1{font-size:26px;color:var(--ink)}.printHead .ph-a{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;font-size:13px}
 .printHead .ph-a span{display:flex;align-items:center;gap:5px}.printHead .ph-a i{width:11px;height:11px;border-radius:3px;display:inline-block}
@@ -106,7 +108,7 @@ table.lst{width:100%;border-collapse:collapse;font-size:14px}table.lst th,table.
 <div id="out"></div>
 <div id="out2" hidden></div>
 </main>
-<script src="sel-core.js?v=202612180307"></script>
+<script src="sel-core.js?v=202612192031"></script>
 <script>
 const {TEAM,TEAM2,COL,TEAMC,TEAM2C}=SELC,isTeam=nm=>nm===TEAM||nm===TEAM2;
 const $=id=>document.getElementById(id),esc=SELC.esc;
