@@ -920,16 +920,16 @@ function rythmeMain(){
 
 // ---------- profil graphique et export individualisé (espace athlète) ----------
 // chiffres clés de l'athlète = rubrique « Chiffres clés » de l'Outil de sélection (même liste, mêmes calculs)
-const PROFIL_CRIT=SELC.CRIT.filter(c=>c[1]==="key").map(c=>c[0]);
+const PROFIL_CRIT=SELC.CRIT.filter(c=>c[1]==="key"||c[1]==="axe").map(c=>c[0]);
 function athleteKpis(){
   const F2={ev:F.comp?evtName(F.comp):"",cat:F.cat||""},d=athData(),a=d.ath[0];
   if(!a){$("kpis").innerHTML="";return}
   const me=SELC.one(a,F2),key=F2.ev?"e:"+F2.ev:F2.cat?"c:"+F2.cat:"",T=SEL_TEAM&&SEL_TEAM[key];
-  $("kpis").innerHTML=SELC.CRIT.filter(c=>c[1]==="key"&&c[4]).map(c=>{
-    const v=me.v[c[0]],t=T?T.v[c[0]]:null,lab=me.t&&me.t[c[0]];let dl="";
+  $("kpis").innerHTML=SELC.CRIT.filter(c=>(c[1]==="key"||c[1]==="axe")&&c[4]).map(c=>{
+    const v=me.v[c[0]],t=T?T.v[c[0]]:null,lab=me.t&&me.t[c[0]],lv=SELC.level(me,T,c);let dl="";
     if(v!=null&&t!=null){const dd=v-t,txt=c[4](Math.abs(dd)).replace(" %"," pts"),eq=c[4](Math.abs(dd))===c[4](0);
-      dl=eq?`<em class="kd">= équipe</em>`:`<em class="kd ${c[5]?((dd>0)===(c[5]>0)?"up":"down"):""}">${dd>0?"+":"−"}${txt} vs équipe</em>`}
-    return`<div class="kpi"><b>${esc(c[4](v))}</b><span>${esc(c[2])}${lab?` · <i>${esc(lab)}</i>`:""}</span>${dl}</div>`}).join("");
+      dl=`<em class="kt">Équipe : ${esc(c[4](t))}</em>`+(eq?`<em class="kd">= équipe</em>`:`<em class="kd ${c[5]?((dd>0)===(c[5]>0)?"up":"down"):""}">${dd>0?"+":"−"}${txt} vs équipe</em>`)}
+    return`${c[0]===SELC.CRIT.find(x=>x[1]==="axe")[0]?`<div class="kpiH">Axes de travail spécifiques à l'identité de jeu</div>`:""}<div class="kpi${c[1]==="axe"?" axe":""}${lv?" lv-"+lv:""}"><b>${esc(c[4](v))}</b><span>${esc(c[2])}${lab?` · <i>${esc(lab)}</i>`:""}</span>${dl}</div>`}).join("")+(T?`<div class="kpiLeg"><span><i style="background:#5fe0a0"></i>Point fort</span><span><i style="background:#ffb35c"></i>Standard</span><span><i style="background:#ff7d8a"></i>Point d'amélioration</span><span><i style="background:#c9c3cd"></i>Moins de 5 combats</span><span>· comparaison avec la moyenne de l'équipe (pourcentages : 10 points d'écart ; autres chiffres : 20 %)</span></div>`:"");
 }
 let ixChosen=new Set(PROFIL_CRIT),ixMenuCtl=null,ixShown=false;
 function athData(){const d=selData();SELC.setData(d);return d}

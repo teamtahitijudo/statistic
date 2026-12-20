@@ -6,7 +6,7 @@ window.SELC = (function () {
   "use strict";
   let D = { fam: {}, ath: [] };
   const COL = ["#0a5c8f", "#ce1126", "#d99a00", "#2a9d8f"], TEAMC = "#0b2a45", TEAM2C = "#5f7d95";
-  const CATS = [["key", "Chiffres clés", "#0b2a45"], ["eff", "Efficacité du système d'attaque", "#ce1126"], ["tac", "Compétences tactiques", "#d99a00"]];
+  const CATS = [["key", "Chiffres clés", "#0b2a45"], ["axe", "Chiffres clés · axes de travail spécifiques à l'identité de jeu", "#1f6f8b"], ["eff", "Efficacité du système d'attaque", "#ce1126"], ["tac", "Compétences tactiques", "#d99a00"]];
   const TEAM = "Toute l'équipe (moyenne des athlètes)", TEAM2 = "Toute l'équipe (cumul des combats)";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const mmss = v => v == null ? "—" : Math.floor(v / 60) + ":" + String(Math.round(v % 60)).padStart(2, "0");
@@ -31,6 +31,11 @@ window.SELC = (function () {
     ["defNw", "key", "Défense au sol", "points pris en ne-waza / combat · plus bas = meilleur", dec, -1, s => s.N ? s.nwP / s.N : null],
     ["shM", "key", "Sanctions marquées / combat", "nombre moyen de shidos pris par l'adversaire par combat (nombre de shidos, pas de points)", dec, 1, s => s.N ? s.shM / s.N : null],
     ["shP", "key", "Sanctions prises / combat", "nombre moyen de shidos reçus par combat (nombre de shidos, pas de points) · plus bas = meilleur", dec, -1, s => s.N ? s.shP / s.N : null],
+    ["aJJ", "axe", "Contres jette-jette", "points marqués par combat sur jette-jette (contres sur les attaques à genoux)", dec, 1, s => s.N ? (s.tech.jj || 0) / s.N : null],
+    ["aDefSol", "axe", "Capacité à défendre au sol", "points pris en ne-waza / combat · plus bas = meilleur", dec, -1, s => s.N ? s.nwP / s.N : null],
+    ["aW3S", "axe", "Capacité à gagner par 3 shidos", "% de combats gagnés parce que l'adversaire a pris 3 shidos", pct, 1, s => s.N ? s.w3S / s.N : null],
+    ["aBackL", "axe", "Renverser le score dans la dernière minute", "% de combats gagnés quand il est mené à 1 min de la fin", pct, 1, s => s.Trail ? s.TrailV / s.Trail : null, s => nb(s.Trail, "combat")],
+    ["aKeepL", "axe", "Conserver le score dans la dernière minute", "% de combats gagnés quand il mène à 1 min de la fin", pct, 1, s => s.Lead ? s.LeadV / s.Lead : null, s => nb(s.Lead, "combat")],
     ["ekD", "eff", "Kumikata : contre droitiers", "% de victoires selon le kumikata adverse", pct, 1, s => s.nD ? s.vD / s.nD : null, s => nb(s.nD, "combat")],
     ["ekG", "eff", "Kumikata : contre gauchers", "% de victoires selon le kumikata adverse", pct, 1, s => s.nG ? s.vG / s.nG : null, s => nb(s.nG, "combat")],
     ["ekA", "eff", "Kumikata : contre ambidextres", "% de victoires selon le kumikata adverse", pct, 1, s => s.nA ? s.vA / s.nA : null, s => nb(s.nA, "combat")],
@@ -81,7 +86,7 @@ window.SELC = (function () {
     const comps = a.comps.filter(c => (!F.ev || c.ev === F.ev) && (!F.cat || c.cat === F.cat)), ids = new Set(comps.map(c => c.id));
     const s = { N: 0, V: 0, med: comps.filter(c => ["OR", "AR", "BR"].includes(c.place)).length, ptsM: 0, ptsP: 0, scM: 0, GS: 0, GSV: 0, F1: 0, F1V: 0, F2: 0, F2V: 0, fam: { avt: 0, arr: 0, bal: 0, ctr: 0, nw: 0 }, div: 0, shP: 0, shM: 0,
       nG: 0, vG: 0, nD: 0, vD: 0, nA: 0, vA: 0, nwP: 0, tech: {}, debM: 0, debP: 0, sanM: 0, sanP: 0, minM: [0, 0, 0, 0], minP: [0, 0, 0, 0], gsM: 0, gsP: 0,
-      durT: 0, wI: 0, wID: 0, wIS: 0, w2W: 0, wH: 0, w60: 0, w120: 0, Lead: 0, LeadV: 0, Trail: 0, TrailV: 0, Tie: 0, TieV: 0, sh1M: 0, sh1MV: 0, sh1P: 0, sh1PV: 0, sh2P: 0, sh2PV: 0, sh2M: 0, sh2MV: 0, nE: 0, vE: 0, nL: 0, vL: 0, byC: {}, c60: 0, v60: 0, c120: 0, v120: 0, c180: 0, v180: 0, l180: 0, vl180: 0, l240: 0, vl240: 0 };
+      durT: 0, wI: 0, wID: 0, wIS: 0, w2W: 0, wH: 0, w3S: 0, w60: 0, w120: 0, Lead: 0, LeadV: 0, Trail: 0, TrailV: 0, Tie: 0, TieV: 0, sh1M: 0, sh1MV: 0, sh1P: 0, sh1PV: 0, sh2P: 0, sh2PV: 0, sh2M: 0, sh2MV: 0, nE: 0, vE: 0, nL: 0, vL: 0, byC: {}, c60: 0, v60: 0, c120: 0, v120: 0, c180: 0, v180: 0, l180: 0, vl180: 0, l240: 0, vl240: 0 };
     const kinds = new Set();
     for (const f of a.fights) {
       if (!ids.has(f.c)) continue; s.N++; const win = f.res === "V"; if (win) s.V++;
@@ -121,7 +126,7 @@ window.SELC = (function () {
       // combats longs : 3 min ou plus (jusqu'au golden score) ; 4 min ou plus (4 min pleines + tout combat allé au golden score)
       if (fd >= 180 || gs) { s.l180++; if (win) s.vl180++ } if (fd >= 240 || gs) { s.l240++; if (win) s.vl240++ }
       if (win && dcs) {
-        if (dcs.t === "I" || dcs.t === "W") { s.wI++; if ((D.fam[dcs.k] || [])[0] === "nw") s.wIS++; else s.wID++; if (dcs.t === "W") s.w2W++ } else s.wH++;
+        if (dcs.t === "I" || dcs.t === "W") { s.wI++; if ((D.fam[dcs.k] || [])[0] === "nw") s.wIS++; else s.wID++; if (dcs.t === "W") s.w2W++ } else { s.wH++; if (dcs.t === "S") s.w3S++ }
         if (!dcs.gs && dcs.tm != null) { const el = D0 - dcs.tm; if (el < 60) s.w60++; if (el < 120) s.w120++ }
       }
       if (gs) { s.GS++; if (win) s.GSV++ }
@@ -264,6 +269,19 @@ window.SELC = (function () {
       <h3 class="sx-h3">Combats courts et combats longs</h3><p class="sx-sub">Durée réelle du combat (golden score compris). Fréquence : part des combats de cette durée ; capacité à gagner : % de victoires parmi ces combats.</p>${tab}</div>`;
   }
 
+  // ---------- code couleur face à l'équipe : point fort / standard / point d'amélioration ----------
+  const LV_GAP = 10, LV_REL = 20, LV_MIN = 5, LV_COL = { g: "#1f8a4c", m: "#e8890c", b: "#ce1126", few: "#b9b3bd" };
+  const LV_DEN = { vsE: "nE", vsL: "nL", ekD: "nD", ekG: "nG", ekA: "nA", wIppV: "V", tKeep: "F1", tKeepL: "Lead", aKeepL: "Lead", tBack: "F2", tBackL: "Trail", aBackL: "Trail", tTieL: "Tie", tGS: "GS", tSh1MV: "sh1M", tSh1PV: "sh1P", tSh2PV: "sh2P", tSh2MV: "sh2M", cs1: "c60", cs2: "c120", cs3: "c180", cl3: "l180", cl4: "l240" };
+  // a : profil d'athlète, T : profil équipe, c : critère → "g" | "m" | "b" | "few" | null (pas de jugement)
+  function level(a, T, c) {
+    if (!T || !c[5] || a.team) return null; const v = a.v[c[0]], t = T.v[c[0]]; if (v == null || t == null) return null;
+    const dk = LV_DEN[c[0]]; if (dk && a.s && a.s[dk] != null && a.s[dk] < LV_MIN) return "few";
+    if (c[4] === pct) { const g = Math.round((v - t) * 100) * c[5]; return g >= LV_GAP ? "g" : g <= -LV_GAP ? "b" : "m" }
+    if (!t) return v ? (c[5] > 0 ? "g" : "b") : "m";
+    const r = (v - t) / Math.abs(t) * 100 * c[5]; return r >= LV_REL ? "g" : r <= -LV_REL ? "b" : "m";
+  }
+  const LV_TXT = { g: "point fort", m: "standard", b: "point d'amélioration", few: "moins de 5 combats" };
+
   // ---------- rendu de l'analyse ----------
   // A : profils [{nm, team, pooledTeam, athIdx, s, v, t, cM, cP}] ; chosen : Set d'identifiants de critères ; opts.vsTeam : un athlète face à l'équipe
   function render(A, chosen, opts) {
@@ -279,19 +297,22 @@ window.SELC = (function () {
     };
     const wantR = chosen.has("rythme") || chosen.has("natio"), C = CRIT.filter(c => chosen.has(c[0]) && c[4]);
     if (!C.length && !wantR) return `<div class="selx"><section class="sx-card"><p>Choisis au moins un critère.</p></section></div>`;
-    const best = c => { if (!c[5] || opts.vsTeam) return null; const vs = A.filter(a => !a.team).map(a => a.v[c[0]]).filter(v => v != null); if (!vs.length) return null; return c[5] > 0 ? Math.max(...vs) : Math.min(...vs) };
+    const best = c => { if (!c[5] || opts.vsTeam || A.filter(a => !a.team).length < 2) return null; const vs = A.filter(a => !a.team).map(a => a.v[c[0]]).filter(v => v != null); if (!vs.length) return null; return c[5] > 0 ? Math.max(...vs) : Math.min(...vs) };
     // au-dessus / en dessous de l'équipe
     const cmpT = (a, c) => { if (!T || !c[5]) return 0; const v = a.v[c[0]], t = T.v[c[0]]; if (v == null || t == null) return 0; const d = (v - t) * c[5], eps = c[4] === pct ? .005 : c[4] === int ? .5 : .05; return d > eps ? 1 : d < -eps ? -1 : 0 };
+    const solo = A.filter(a => !a.team).length === 1 && !!T; // un seul athlète face à l'équipe : barres au code couleur
     const bars = CATS.map(([c, l, gc]) => {
       const cc = C.filter(x => x[1] === c); if (!cc.length) return "";
       return `<div class="sx-cat" style="--gc:${gc}"><h3><span class="sx-dot"></span>${l}</h3>` + cc.map(x => {
         const b = best(x), mx = Math.max(...A.map(a => a.v[x[0]] || 0)) || 1;
         return `<div class="sx-crit"><div class="sx-nm">${x[2]}${x[3] ? `<small>${x[3]}</small>` : ""}</div><div class="sx-bars">${A.map(a => {
           const v = a.v[x[0]], w = v == null ? 0 : Math.max(2, 100 * (x[4] === pct ? Math.min(1, v) : v / mx)), lab = a.t && a.t[x[0]];
-          return `<div class="sx-bar ${a.team ? "team" : ""} ${!a.team && v != null && v === b ? "best" : ""}" style="--c:${colOf(a)}"><div class="sx-tr"><div class="sx-fl" style="width:${w}%"></div>${lab ? `<span class="sx-tn ${w < 30 ? "out" : ""}" style="left:${w < 30 ? `calc(${w}% + 6px)` : "8px"}">${esc(lab)}</span>` : ""}</div><div class="sx-v">${x[4](v)}${delta(a, x)}</div></div>`
+          const lv = level(a, T, x), bc = solo && lv ? LV_COL[lv] : colOf(a), dot = lv ? `<i class="sx-lv" style="background:${LV_COL[lv]}" title="${LV_TXT[lv]}"></i>` : "";
+          return `<div class="sx-bar ${a.team ? "team" : ""} ${!a.team && v != null && v === b ? "best" : ""}" style="--c:${bc}"><div class="sx-tr"><div class="sx-fl" style="width:${w}%"></div>${lab ? `<span class="sx-tn ${w < 30 ? "out" : ""}" style="left:${w < 30 ? `calc(${w}% + 6px)` : "8px"}">${esc(lab)}</span>` : ""}</div><div class="sx-v">${solo ? "" : dot}${x[4](v)}${delta(a, x)}</div></div>`
         }).join("")}</div></div>`
       }).join("") + `</div>`;
     }).join("");
+    const lvLeg = T && C.some(x => x[5]) ? `<div class="sx-lvleg"><span><i class="sx-hatch"></i>Moyenne de l'équipe (hachures)</span>${["g", "m", "b", "few"].map(k => `<span><i class="sx-lv" style="background:${LV_COL[k]}"></i>${k === "few" ? "Moins de 5 combats" : LV_TXT[k][0].toUpperCase() + LV_TXT[k].slice(1)}</span>`).join("")}<small>${solo ? "Couleur de la barre de l'athlète" : "Pastille devant la valeur de chaque athlète"} : comparaison avec l'équipe. Pourcentages : écart de ${LV_GAP} points ; autres chiffres : écart de ${LV_REL} %.</small></div>` : "";
     const radars = C.length <= 10 ? (radar(A, C) || `<p class="sx-note">Le radar apparaît à partir de 3 critères.</p>`) : (CATS.map(([c, l]) => { const cc = C.filter(x => x[1] === c); return cc.length >= 3 ? `<h3 class="sx-h3" style="text-align:center">${l}</h3>` + radar(A, cc) : "" }).join("") || `<p class="sx-note">Choisis au moins 3 critères d'une même rubrique pour le radar.</p>`);
     let side;
     if (opts.vsTeam && !T) side = `<p class="sx-note">La moyenne de l'équipe n'est pas encore disponible : elle apparaîtra après la prochaine publication de l'entraîneur.</p>`;
@@ -307,7 +328,7 @@ window.SELC = (function () {
     const ry = (chosen.has("rythme") ? rythme(A) : "") + (chosen.has("natio") ? natio(A) : "");
     if (!C.length) return `<div class="selx">${opts.head || ""}<section class="sx-card">${legend(A)}</section>${ry}</div>`;
     return `<div class="selx">${opts.head || ""}<section class="sx-card"><h2>${opts.vsTeam ? "Comparaison avec la moyenne de l'équipe" : "Analyse comparative"}</h2>${legend(A)}<div class="sx-grid2" style="margin-top:10px"><div>${radars}</div><div>${side}</div></div></section>
-      <section class="sx-card"><h2>Critère par critère</h2><p class="sx-sub">${opts.vsTeam ? "" : "★ = meilleure valeur parmi les athlètes comparés · "}${T ? `en vert / rouge : écart avec « ${esc(T.nm)} » (barres hachurées)` : ""}.</p>${bars}</section>
+      <section class="sx-card"><h2>Critère par critère</h2><p class="sx-sub">${opts.vsTeam || A.filter(a => !a.team).length < 2 ? "" : "★ = meilleure valeur parmi les athlètes comparés · "}${T ? `chiffre à droite : écart avec « ${esc(T.nm)} »` : ""}.</p>${lvLeg}${bars}</section>
       ${ry}${opts.noTable ? "" : `<section class="sx-card sx-recap"><h2>Récapitulatif chiffré</h2>${tab}</section>`}</div>`;
   }
 
@@ -327,7 +348,7 @@ window.SELC = (function () {
 .sx-tr{height:20px;background:#f1efec;border-radius:6px;overflow:hidden;position:relative}.sx-fl{height:100%;background:var(--c);border-radius:6px;min-width:2px}
 .sx-bar.team .sx-fl{background:repeating-linear-gradient(45deg,var(--c) 0 6px,#33506b88 6px 12px)}
 .sx-tn{position:absolute;top:50%;transform:translateY(-50%);color:#fff;font:600 11px Inter,sans-serif;white-space:nowrap;text-shadow:0 0 3px #0006}.sx-tn.out{color:var(--sx-ink);text-shadow:none}
-.sx-v{font:600 13px Inter,sans-serif;text-align:right}.sx-bar.best .sx-v::after{content:" ★";color:#f2b705}
+.sx-v{font:600 13px Inter,sans-serif;text-align:right}.sx-lv{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}.sx-lvleg{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;border:1px solid var(--sx-line);border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px}.sx-lvleg span{display:flex;align-items:center;gap:6px}.sx-lvleg .sx-lv{margin:0}.sx-lvleg small{flex-basis:100%;color:var(--sx-mut);font-size:12px}.sx-hatch{display:inline-block;width:22px;height:10px;border-radius:5px;background:repeating-linear-gradient(135deg,#0b2a45 0 4px,#9aa7b4 4px 7px)}.sx-bar.best .sx-v::after{content:" ★";color:#f2b705}
 .sx-dlt{font:600 11px Inter,sans-serif;margin-left:4px}.sx-dlt.up{color:#13834a}.sx-dlt.down{color:#ce1126}
 .sx-strong{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.sx-strong>div{border:1px solid var(--sx-line);border-top:4px solid var(--c);border-radius:10px;padding:10px}
 .sx-strong b{display:block;margin-bottom:2px}.sx-strong ul{margin:6px 0 0;padding-left:18px;font-size:13px}.sx-strong li{margin:2px 0}
@@ -360,5 +381,5 @@ window.SELC = (function () {
 `;
   if (!document.getElementById("selx-css")) { const st = document.createElement("style"); st.id = "selx-css"; st.textContent = css; document.head.appendChild(st) }
 
-  return { setData: d => { D = d || { fam: {}, ath: [] } }, getData: () => D, rythmeCard, CATS, CRIT, TEAM, TEAM2, COL, TEAMC, TEAM2C, one, team, pooled, menu, render, esc };
+  return { level, LV_COL, LV_TXT, setData: d => { D = d || { fam: {}, ath: [] } }, getData: () => D, rythmeCard, CATS, CRIT, TEAM, TEAM2, COL, TEAMC, TEAM2C, one, team, pooled, menu, render, esc };
 })();
