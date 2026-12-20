@@ -250,6 +250,8 @@ function tactVisual(R,C){
 const pill=(w,gv)=>w==null?'<span class="pill">–</span>':`<span class="pill ${w>=gv+10?"g":w<=gv-10?"b":""}">${fp(w)}</span>`;
 const freqCell=(f,t,N,eq)=>bar(f||0,100,false,`${fp(f)} <span class="note">${t}/${N}</span>`,eq).replace('class="pbar ','class="pbar f ');
 const eqTxt=v=>v==null?"":`<div class="eq">éq. ${fp(v)}</div>`;
+const BIL_WRAP=()=>`<div id="bilWrap" class="card" hidden style="margin-bottom:16px"><div class="noprint compH"><div><h2>Bilan statistique</h2><p class="sub">${GH_MODE==="athlete"?"Toutes tes compétences":"Toutes les compétences de l'athlète choisi"}, comparées à la moyenne de l'équipe, avec le code couleur. Le bilan suit les filtres de la page (${GH_MODE==="athlete"?"":"athlète, "}compétition, catégorie).</p></div><span style="display:flex;gap:8px"><button class="primary" id="bilPdf">Télécharger en PDF</button><button id="bilClose">Fermer</button></span></div><div id="bilOut"></div></div>`;
+let bilShown=false;
 function renderStats(){
   const R=report(),N=R.N;
   if(!N){$("v-stats").innerHTML=`<div class="card empty">${mode==="wait"?"Chargement des combats…":(GH_MODE==="athlete"?"Aucun combat enregistré pour l'instant. Tes statistiques apparaîtront dès que ton entraîneur aura ajouté tes combats.":"Aucun combat pour ce filtre. Ouvre « Saisir un combat » pour commencer.")}</div>`;return}
@@ -275,11 +277,11 @@ function renderStats(){
   const rd=radarData(R),teamAx=radarMode==="fam"&&C&&C.fam?RADAR_FAM.map(([k])=>eqF(k,"m")):null;
   const choices=cmpChoices();
   const sel=`<select id="cmpSel" aria-label="Comparer à" style="width:auto"><option value="auto" ${cmpMode==="auto"?"selected":""}>Comparer : automatique</option>${choices.map(([k,v])=>`<option value="${k}" ${cmpMode===k?"selected":""}>Comparer : ${esc(v.label)}</option>`).join("")}<option value="none" ${cmpMode==="none"?"selected":""}>Sans comparaison</option></select>`;
-  $("v-stats").innerHTML=`<div class="exp"><span class="note">${esc(R.scope)}</span><span style="display:flex;gap:8px;flex-wrap:wrap">${sel}${GH_MODE==="athlete"?`<span class="xmenu"><button id="xMenu" aria-haspopup="true" aria-expanded="false">Exporter ▾</button><span class="xmenuP" id="xMenuP" hidden><button id="xSyn">Exporter la synthèse statistique</button><button id="xInd">Exporter les données individualisées</button></span></span>`:`<button id="xXlsx">Exporter Excel</button><button id="xPdf">Exporter PDF</button>`}</span></div>
+  $("v-stats").innerHTML=`<div class="exp"><span class="note">${esc(R.scope)}</span><span style="display:flex;gap:8px;flex-wrap:wrap">${sel}${GH_MODE==="athlete"?`<span class="xmenu"><button id="xMenu" aria-haspopup="true" aria-expanded="false">Exporter ▾</button><span class="xmenuP" id="xMenuP" hidden><button id="xSyn">Exporter la synthèse statistique</button><button id="xInd">Exporter les données individualisées</button></span></span>`:`<button id="xBil" class="primary">Bilan statistique</button><button id="xXlsx">Exporter Excel</button><button id="xPdf">Exporter PDF</button>`}</span></div>${GH_MODE==="athlete"?"":BIL_WRAP()}
   ${GH_MODE==="athlete"?`<div id="ixWrap" class="card" hidden style="margin-bottom:16px"><div class="noprint"><div class="compH"><div><h2>Exporter mes données individualisées</h2><p class="sub">Choisis les rubriques et les critères. Chaque chiffre est comparé à la moyenne de toute l'équipe.</p></div><button id="ixClose">Fermer</button></div>
     <div class="row"><div><label for="ixEv">Compétition</label><select id="ixEv"></select></div><div><label for="ixCat">Catégorie</label><select id="ixCat"></select></div></div>
     <label>Critères</label><div id="ixMenu"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="primary" id="ixGo">Afficher l'analyse</button><button id="ixPdf" disabled>Télécharger en PDF</button></div></div>
-    <div id="ixOut" style="margin-top:14px"></div></div><div id="profil" style="margin-bottom:16px"></div>`:""}
+    <div id="ixOut" style="margin-top:14px"></div></div>${BIL_WRAP()}<div id="profil" style="margin-bottom:16px"></div>`:""}
   <div class="grid">
   <div class="card wide"><h2>À retenir</h2><p class="sub">Lecture rapide. Le taux de victoire global sert de référence : <b>${fp(gv)}</b>${C&&C.win!=null?` (${esc(C.short)} : ${fp(C.win)})`:""}.</p>
    <div class="ins">${R.ins.map(i=>`<div class="in ${i.tone}"><b>${esc(i.big)}</b><span>${esc(i.txt)}</span></div>`).join("")}</div></div>
@@ -312,6 +314,7 @@ function renderStats(){
    <button class="primary" id="rfSave">Enregistrer la référence</button> <span class="note">Laisse vide ce que tu ne connais pas.</span></details>
   </div>`;
   if(GH_MODE==="athlete")athleteExtras();
+  if(bilShown)openBilan(true);
 }
 // ---------- exports ----------
 const libs={};
@@ -420,7 +423,7 @@ $("v-stats").addEventListener("click",e=>{const b=e.target.closest("button");if(
     const nk=$("rfNewK").value,nv=numIn($("rfNewV").value);if(nk&&nv!=null)tech[nk]=nv;
     saveRef({label:$("rfLabel").value.trim()||"Référence équipe",vals,tech});return}
   if(b.dataset.rm){radarMode=b.dataset.rm;renderStats();return}
-  if(b.id==="xXlsx")exportXlsx(b);if(b.id==="xPdf")exportPdf(b)});
+  if(b.id==="xXlsx")exportXlsx(b);if(b.id==="xPdf")exportPdf(b);if(b.id==="xBil")openBilan()});
 
 // ---------- Saisie ----------
 let ncOpen=false,ncEvtTouched=false;
@@ -946,7 +949,7 @@ function athleteExtras(){
   const mb=$("xMenu"),mp=$("xMenuP");
   mb.onclick=e=>{e.stopPropagation();mp.hidden=!mp.hidden;mb.setAttribute("aria-expanded",String(!mp.hidden))};
   document.addEventListener("click",()=>{mp.hidden=true;mb.setAttribute("aria-expanded","false")},{once:true});
-  $("xSyn").onclick=()=>{mp.hidden=true;exportPdf($("xSyn"))};
+  $("xSyn").onclick=()=>{mp.hidden=true;openBilan()};
   $("xInd").onclick=()=>{mp.hidden=true;openIx()};
   if(ixShown)openIx();
 }
@@ -967,6 +970,79 @@ function showIx(){
   const per=[F2.ev,F2.cat].filter(Boolean).join(" · ")||"toutes les compétitions";
   $("ixOut").innerHTML=SELC.render(R.A,ixChosen,{vsTeam:true,head:`<div class="sx-card sx-print-head"><img src="logo.png" alt="" width="48" height="48"><div><b>${esc(R.A[R.A.length-1].nm)}</b> · ${esc(per)}<br><span class="sx-note">Comparaison avec la moyenne de l'équipe${F2.ev?" sur cette compétition":F2.cat?" dans cette catégorie":""} · ${new Date().toLocaleDateString("fr-FR")}</span></div></div>`});
   $("ixPdf").disabled=false;$("ixOut").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+
+// ---------- Bilan statistique (espace athlète) : toutes les compétences, code couleur ----------
+const BIL_DEN={aBackL:"Trail",aKeepL:"Lead",vsE:"nE",vsL:"nL",ekD:"nD",ekG:"nG",ekA:"nA",wIppV:"V",tKeep:"F1",tKeepL:"Lead",tBack:"F2",tBackL:"Trail",tTieL:"Tie",tGS:"GS",tSh1MV:"sh1M",tSh1PV:"sh1P",tSh2PV:"sh2P",tSh2MV:"sh2M",cs1:"c60",cs2:"c120",cs3:"c180",cl3:"l180",cl4:"l240"};
+const BIL_REL=20; // écart relatif (%) pour les chiffres qui ne sont pas des pourcentages
+const BIL_SKIP=new Set(["N","dur","natio","rythme"]);
+const BIL_TAC_EXTRA=[["Compétences liées à la durée des combats",["cs1","cs2","cs3","cl3","cl4"]],["Pousser à la faute et éviter les sanctions",["tFaultN","tFaultP","tAvoid"]]];
+function bilLevel(it){
+  if(it.v==null)return"na";if(it.n!=null&&it.n<TACT_MIN)return"few";if(it.eq==null)return"na";
+  if(it.pct){const g=Math.round(it.v-it.eq)*it.dir;return g>=TACT_GAP?"g":g<=-TACT_GAP?"b":"m"}
+  if(!it.eq)return it.v?(it.dir>0?"g":"b"):"m";
+  const r=(it.v-it.eq)/Math.abs(it.eq)*100*it.dir;return r>=BIL_REL?"g":r<=-BIL_REL?"b":"m";
+}
+function bilScore(it){if(it.v==null||it.eq==null)return 0;return it.pct?(it.v-it.eq)*it.dir:(it.eq?(it.v-it.eq)/Math.abs(it.eq)*100*it.dir/4:0)}
+function bilGap(it){if(it.v==null||it.eq==null)return"";if(it.pct){const d=Math.round(it.v-it.eq);return`${d>0?"+":""}${d} pts`}if(!it.eq)return"";const r=Math.round((it.v-it.eq)/Math.abs(it.eq)*100);return`${r>0?"+":""}${r} %`}
+function bilTile(it){
+  const lv=it.lv,fv=it.pct?(it.v==null?"–":Math.round(it.v)+"%"):(it.v==null?"–":it.int?String(Math.round(it.v)):fmt(it.v,it.v<1?2:1));
+  const fe=it.eq==null?"":it.pct?fp(it.eq):it.int?String(Math.round(it.eq)):fmt(it.eq,it.eq<1?2:1);
+  let vis;
+  if(it.pct)vis=tactRing(it.v,it.eq,lv);
+  else{const mx=Math.max(it.v||0,it.eq||0)*1.15||1;vis=`<div class="bbars"><div><span style="width:${(it.v||0)/mx*100}%;background:${TACT_COL[lv]}"></span></div>${it.eq!=null?`<div class="e"><span style="width:${it.eq/mx*100}%"></span></div>`:""}<b style="color:${lv==="few"||lv==="na"?"var(--ink)":TACT_COL[lv]}">${fv}</b></div>`}
+  return`<div class="titem lv-${lv}">${vis}<b>${it.lbl}</b>${it.hint?`<small class="thint">${it.hint}</small>`:""}${it.base?`<span class="note">${it.base}</span>`:""}${it.eq!=null?`<span class="teq"><span class="tdot"></span>Équipe ${fe}${lv!=="few"&&lv!=="na"?` · <i class="${lv}">${bilGap(it)}</i>`:""}</span>`:""}</div>`;
+}
+function bilItems(){
+  const F2={ev:F.comp?evtName(F.comp):"",cat:F.cat||""},R=report();let me,T=null;
+  if(GH_MODE==="athlete"){const AC=athCompare("",F2);if(!AC)return null;me=AC.A[AC.A.length-1];T=AC.hasTeam?AC.A[0]:null}
+  else{const d=selData();SELC.setData(d);const a=d.ath.find(x=>x.name===F.ath);if(!a)return null;me=Object.assign({nm:a.name},SELC.one(a,F2));T=SELC.team(F2)}
+  if(!R.N)return null;const C=R.cmp,CT=C&&C.tact;
+  const fromCrit=c=>{const [id,,lbl,sub,f,dir]=c,pct=f===SELC.CRIT.find(x=>x[0]==="win")[4];let v=me.v[id],eq=T&&T.v?T.v[id]:null;
+    if(pct){v=v==null?null:v*100;eq=eq==null?null:eq*100}
+    const dk=BIL_DEN[id],n=dk?me.s[dk]:null,extra=me.t&&me.t[id]?me.t[id]:"";
+    const it={id,lbl,hint:extra&&/^(sp[0-2])$/.test(id)?extra:"",v,eq,dir:dir||1,pct,int:id==="div",n,base:dk?(n?`${n} combat${n>1?"s":""}`:"jamais rencontré"):""};it.lv=bilLevel(it);return it};
+  const crit=id=>fromCrit(SELC.CRIT.find(c=>c[0]===id));
+  const sec=[];
+  for(const [cat,title] of [["key","Chiffres clés"],["axe","Axes de travail spécifiques à l'identité de jeu"],["eff","Efficacité du système d'attaque"]])
+    sec.push({title,groups:[{title:"",items:SELC.CRIT.filter(c=>c[1]===cat&&!BIL_SKIP.has(c[0])&&c[4]).map(fromCrit)}]});
+  const tg=TACT_COMP.map(([t,items])=>({title:t,items:items.map(([i,k,lbl,dir,hint])=>{const r=R.tact[i];if(!r)return null;const e=CT?CT[i]:null,n=k==="f"?(r.base??R.N):r.tot;
+    const it={lbl,hint,v:k==="f"?(n?r.freq:null):(r.tot?r.win:null),eq:e?(k==="f"?e.freq:e.win):null,dir,pct:true,n,base:k==="f"?`${r.tot} / ${n} combats`:(r.tot?`${r.v} V / ${r.tot} combat${r.tot>1?"s":""}`:"jamais rencontré")};it.lv=bilLevel(it);return it}).filter(Boolean)}));
+  for(const [t,ids] of BIL_TAC_EXTRA)tg.push({title:t,items:ids.map(crit)});
+  sec.push({title:"Compétences tactiques",groups:tg});
+  return{R,me,T,sec,F2};
+}
+function bilanHTML(){
+  if(GH_MODE!=="athlete"&&!F.ath)return'<p class="note">Choisis d\'abord un athlète dans le menu « Athlète » en haut de la page.</p>';
+  const B=bilItems();if(!B)return'<p class="note">Pas encore de combats pour ce périmètre.</p>';
+  const {R,sec,F2}=B,all=sec.flatMap(s=>s.groups.flatMap(g=>g.items));
+  const cnt=k=>all.filter(i=>i.lv===k).length,ev=all.filter(i=>["g","m","b"].includes(i.lv)).length;
+  const strong=all.filter(i=>i.lv==="g").sort((a,b)=>bilScore(b)-bilScore(a)).slice(0,5),weak=all.filter(i=>i.lv==="b").sort((a,b)=>bilScore(a)-bilScore(b)).slice(0,5);
+  const kp=R.kpis.filter(k=>k[0]!=="Techniques debout différentes");
+  const bar=["g","m","b"].map(k=>cnt(k)?`<span style="flex:${cnt(k)};background:${TACT_COL[k]}">${cnt(k)}</span>`:"").join("");
+  const per=[F2.ev,F2.cat].filter(Boolean).join(" · ")||"Toutes les compétitions";
+  const li=(i)=>`<li><b>${i.lbl.replace(/<[^>]+>/g,"")}</b> <span class="note">${bilGap(i)}</span></li>`;
+  return`<div class="bil">
+  <div class="bilHead"><img src="logo.png" alt="" width="64" height="64"><div><small>Fédération Polynésienne de Judo · Bilan statistique</small><h2>${esc(B.me.nm||F.ath)}</h2><span class="note">${esc(per)} · comparaison avec la moyenne de l'équipe · édité le ${new Date().toLocaleDateString("fr-FR")}</span></div></div>
+  <div class="bilTop">
+   <div class="bilBox"><h3>Vue d'ensemble</h3><div class="bilK">${kp.map(k=>`<div><b>${esc(k[1])}</b><span>${esc(k[0])}</span></div>`).join("")}</div>
+    <p class="bilT"><b>${ev}</b> compétences évaluées sur ${all.length}</p><div class="bilBar">${bar}</div>
+    <div class="tleg sm"><span><i style="border-color:${TACT_COL.g}"></i>${cnt("g")} point${cnt("g")>1?"s":""} fort${cnt("g")>1?"s":""}</span><span><i style="border-color:${TACT_COL.m}"></i>${cnt("m")} standard</span><span><i style="border-color:${TACT_COL.b}"></i>${cnt("b")} point${cnt("b")>1?"s":""} d'amélioration</span><span><i class="few"></i>${cnt("few")+cnt("na")} non évaluée${cnt("few")+cnt("na")>1?"s":""}</span></div></div>
+   <div class="bilBox g"><h3>Mes points forts</h3>${strong.length?`<ul>${strong.map(li).join("")}</ul>`:'<p class="note">Aucun pour l\'instant.</p>'}</div>
+   <div class="bilBox b"><h3>Mes points d'amélioration</h3>${weak.length?`<ul>${weak.map(li).join("")}</ul>`:'<p class="note">Aucun pour l\'instant.</p>'}</div>
+  </div>
+  <div class="bilBox"><h3>À retenir</h3><div class="ins">${R.ins.map(i=>`<div class="in ${i.tone}"><b>${esc(i.big)}</b><span>${esc(i.txt)}</span></div>`).join("")}</div></div>
+  <div class="tleg"><span><i style="border-color:${TACT_COL.g}"></i>Point fort</span><span><i style="border-color:${TACT_COL.m}"></i>Standard</span><span><i style="border-color:${TACT_COL.b}"></i>Point d'amélioration</span><span><i class="few"></i>Moins de ${TACT_MIN} combats : pas assez pour juger</span><span><i class="eq"></i>Gris : moyenne de l'équipe</span>
+   <small style="flex-basis:100%">Pourcentages : point fort à ${TACT_GAP} points ou plus au-dessus de l'équipe, point d'amélioration à ${TACT_GAP} points ou plus en dessous. Autres chiffres (points par combat, sanctions…) : écart de ${BIL_REL} % ou plus avec l'équipe.</small></div>
+  ${sec.map(s=>`<section class="bilSec"><h2>${s.title}</h2>${s.groups.map(g=>`<div class="tblock">${g.title?`<h3>${g.title}</h3>`:""}<div class="tgrid">${g.items.map(bilTile).join("")}</div></div>`).join("")}</section>`).join("")}
+  </div>`;
+}
+function openBilan(quiet){
+  const w=$("bilWrap");if(!w)return;w.hidden=false;bilShown=true;$("bilOut").innerHTML=bilanHTML();
+  $("bilClose").onclick=()=>{w.hidden=true;bilShown=false;$("bilOut").innerHTML=""};
+  $("bilPdf").onclick=()=>{const t=document.title;document.title="Bilan statistique - "+(F.ath||"");document.body.classList.add("print-bil");setTimeout(()=>{window.print();setTimeout(()=>{document.body.classList.remove("print-bil");document.title=t},500)},60)};
+  if(!quiet)w.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 
