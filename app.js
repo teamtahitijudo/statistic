@@ -163,7 +163,7 @@ const fv=(v,kind)=>v==null||!Number.isFinite(v)?"–":kind==="%"?fp(v):kind==="n
 function cmpRows(me,eq){return CMP_KEYS.map(([lbl,f,dir,kind])=>{const a=me?f(me):null,b=eq?f(eq):null;let d=null,tone="";
   if(a!=null&&b!=null){d=a-b;const tol=kind==="%"?5:Math.abs(b)*0.1+0.01;if(dir)tone=d*dir>tol?"g":d*dir<-tol?"b":""}
   return{lbl,me:a,eq:b,d,tone,kind,txtMe:fv(a,kind),txtEq:fv(b,kind),txtD:d==null?"":(d>0?"+":d<0?"−":"")+(kind==="%"?Math.round(Math.abs(d))+" pts":fv(Math.abs(d),kind))}})}
-const RADAR_FAM=[["avt","Avant"],["arr","Arrière"],["bal","Balayages"],["ctr","Contres"],["nw","Ne-waza"]];
+const RADAR_FAM=[["arr","Arrière"],["ctr","Contres"],["avt","Avant"],["nw","Ne-waza"],["bal","Balayages"]]; // Arrière en haut, contres à droite, avant / sol en bas, balayages à gauche
 function report(){
   const {cs,fights}=scoped(F),st=stats(fights),N=st.N,gv=PC(st.V,N);
   const n4=fights.filter(f=>+f.dur!==3).length||1;
