@@ -28,7 +28,9 @@ const decided=s=>s.I>0||s.W>=2||s.S>=3||s.H>0||s.B>0;
 const isBless=e=>e.k==="bless";
 function analyse(f){
   const D=(+f.dur||4)*60,seq=seqOf(f.ev||[],D),sc={M:blank(),P:blank()};
-  let first=null,firstSh=null;
+  let first=null,firstSh=null,firstEnds=false,everLead=false,everTrail=false,nScM=0;
+  // qui mène au score (shidos exclus) : waza-ari d'abord, puis yuko
+  const lead=()=>{const a=sc.M,b=sc.P;return a.W!==b.W?(a.W>b.W?"M":"P"):a.Y!==b.Y?(a.Y>b.Y?"M":"P"):""};
   for(const e of seq){
     e.b=e.gs?4:e.tm==null?null:Math.min(3,Math.max(0,Math.floor((D-e.tm)/60)));
     const o=sc[e.s];
@@ -38,7 +40,8 @@ function analyse(f){
       if(!firstSh&&!first)firstSh=e.tm!=null&&seq.some(x=>x!==e&&x.t==="S"&&x.s!==e.s&&x.tm===e.tm&&!!x.gs===!!e.gs)?"=":e.s}
     else{o[e.t]++;
       // 2e waza-ari = Ippon (waza-ari awasete ippon) : il complète le score à 10 points, comme un Ippon
-      e.pts=e.t==="W"&&o.W===2?3:({I:10,W:7,Y:5,H:10}[e.t]||0);if(e.t==="W"&&o.W===2)e.awa=true;if(!first)first=e.s}
+      e.pts=e.t==="W"&&o.W===2?3:({I:10,W:7,Y:5,H:10}[e.t]||0);if(e.t==="W"&&o.W===2)e.awa=true;if(!first){first=e.s;firstEnds=decided(o)}if(e.s==="M")nScM++;
+      if(!decided(sc.M)&&!decided(sc.P)){const l=lead();if(l==="M")everLead=true;else if(l==="P")everTrail=true}}
   }
   // état à l'entrée de la dernière minute
   const st={M:blank(),P:blank()};let ended=false;
@@ -46,14 +49,14 @@ function analyse(f){
   let lm=null;
   if(!ended){const a=st.M,b=st.P;lm=a.W>b.W||(a.W===b.W&&a.Y>b.Y)?"lead":(b.W>a.W||(a.W===b.W&&b.Y>a.Y))?"trail":"tie"}
   const gs=seq.some(e=>e.gs);
-  return{seq,sc,first,firstSh,lm,gs};
+  return{seq,sc,first,firstSh,lm,gs,firstEnds,everLead,everTrail,again:first==="M"&&nScM>=2};
 }
 function suggest(f){const a=analyse(f).sc,m=a.M,p=a.P;if(decided(m)&&!decided(p))return"V";if(decided(p)&&!decided(m))return"D";if(m.W!==p.W)return m.W>p.W?"V":"D";if(m.Y!==p.Y)return m.Y>p.Y?"V":"D";return""}
 function stats(fights){
   const N=fights.length,V=fights.filter(f=>f.res==="V").length;
   const A=fights.map(f=>({f,a:analyse(f)}));
-  const tri=(lbl,p)=>{const s=A.filter(x=>p(x.a,x.f));const v=s.filter(x=>x.f.res==="V").length;return{lbl,tot:s.length,v,d:s.length-v}};
-  const tact=[tri("Marque en 1er (hors shido)",a=>a.first==="M"),tri("Prend en 1er (hors shido)",a=>a.first==="P"),tri("Mène à l'entrée de la dernière minute",a=>a.lm==="lead"),tri("Mené à l'entrée de la dernière minute",a=>a.lm==="trail"),tri("Égalité à l'entrée de la dernière minute",a=>a.lm==="tie"),tri("Adversaire à 2 shidos ou +",a=>a.sc.M.S>=2),tri("A pris 2 shidos ou +",a=>a.sc.P.S>=2),tri("Obtient le 1er shido à 0-0",a=>a.firstSh==="M"),tri("Prend le 1er shido à 0-0",a=>a.firstSh==="P"),tri("Golden score",a=>a.gs)];
+  const tri=(lbl,p,b)=>{const s=A.filter(x=>p(x.a,x.f));const v=s.filter(x=>x.f.res==="V").length;return{lbl,tot:s.length,v,d:s.length-v,base:b?A.filter(x=>b(x.a,x.f)).length:N}};
+  const tact=[tri("Marque en 1er (hors shido)",a=>a.first==="M"),tri("Prend en 1er (hors shido)",a=>a.first==="P"),tri("Mène à l'entrée de la dernière minute",a=>a.lm==="lead"),tri("Mené à l'entrée de la dernière minute",a=>a.lm==="trail"),tri("Égalité à l'entrée de la dernière minute",a=>a.lm==="tie"),tri("Adversaire à 2 shidos ou +",a=>a.sc.M.S>=2),tri("A pris 2 shidos ou +",a=>a.sc.P.S>=2),tri("Obtient le 1er shido à 0-0",a=>a.firstSh==="M"),tri("Prend le 1er shido à 0-0",a=>a.firstSh==="P"),tri("Golden score",a=>a.gs),tri("A mené au score à un moment",a=>a.everLead),tri("A été mené au score à un moment",a=>a.everTrail),tri("Marque à nouveau après avoir ouvert le score",a=>a.again,a=>a.first==="M"&&!a.firstEnds)];
   const rh={M:[0,0,0,0,0],P:[0,0,0,0,0]},cnt={M:{},P:{}},fam={M:{},P:{}},tech={M:{},P:{}};
   for(const k in FAM){fam.M[k]=0;fam.P[k]=0}
   for(const {a} of A)for(const e of a.seq){
@@ -132,7 +135,7 @@ function indicators(fights){
   const tm=side=>{const o={};for(const [k,t] of Object.entries(st.tech[side]))o[k]=d(t.pts);return o};
   const g=m=>{const o={};for(const [k,x] of Object.entries(m))o[k]=PC(x.v,x.tot);return o};
   return{N,win:PC(st.V,N),ptsM:d(st.ptsM),ptsP:d(st.ptsP),shM:d(st.shM),shP:d(st.shP),div:st.div,fam,tech:tm("M"),techP:tm("P"),
-    tact:st.tact.map(r=>({freq:N?PC(r.tot,N):null,win:PC(r.v,r.tot)})),
+    tact:st.tact.map(r=>({freq:r.base?PC(r.tot,r.base):null,win:PC(r.v,r.tot)})),
     rhythm:[0,1,2,3,4].map(i=>{const den=i===3?n4:N;return{m:den?st.rh.M[i]/den:null,p:den?st.rh.P[i]/den:null}}),lat:g(st.lat),zone:g(st.zone)};
 }
 function meanOf(list){
@@ -167,7 +170,7 @@ const RADAR_FAM=[["arr","Arrière"],["ctr","Contres"],["avt","Avant"],["bal","Ba
 function report(){
   const {cs,fights}=scoped(F),st=stats(fights),N=st.N,gv=PC(st.V,N);
   const n4=fights.filter(f=>+f.dur!==3).length||1;
-  const tact=st.tact.map(r=>({lbl:r.lbl,tot:r.tot,freq:PC(r.tot,N),v:r.v,win:PC(r.v,r.tot)}));
+  const tact=st.tact.map(r=>({lbl:r.lbl,tot:r.tot,base:r.base,freq:PC(r.tot,r.base),v:r.v,win:PC(r.v,r.tot)}));
   const ML=["Min 1","Min 2","Min 3","Min 4","Golden score"];
   const rhythm=ML.map((l,i)=>({lbl:l,m:st.rh.M[i]/(i===3?n4:N||1),p:st.rh.P[i]/(i===3?n4:N||1),ms:PC(st.rh.M[i],st.ptsM),ps:PC(st.rh.P[i],st.ptsP)}));
   const fam=Object.keys(FAM).map(k=>({k,lbl:FAM[k],m:N?st.fam.M[k]/N:0,p:N?st.fam.P[k]/N:0}));
@@ -219,23 +222,27 @@ function radarSVG(axes,team){
 // [titre, [[index tact, "f"=fréquence | "w"=% victoires, libellé, sens (1 = plus haut mieux, -1 = plus bas mieux)], …]]
 const TACT_COMP=[
   ["Compétences liées à l'ouverture du score",[[0,"f","Marquer en premier",1],[0,"w","Gagner après avoir marqué en premier",1],[1,"f","L'adversaire marque en premier",-1,"plus bas = mieux"],[1,"w","Renverser après le 1er score adverse",1]]],
-  ["Compétences liées à la gestion du score",[[2,"w","Conserver l'avantage",1,"mène à 1 min de la fin"],[3,"w","Revenir au score",1,"mené à 1 min de la fin"],[4,"w","Faire la différence",1,"égalité à 1 min de la fin"],[9,"w","Gagner au golden score",1]]],
+  ["Compétences liées à la gestion du score",[[12,"f","Creuser l'écart",1,"marque à nouveau après avoir ouvert le score"],[10,"w","Gagner après avoir mené",1,"a mené au score à un moment"],[11,"w","Gagner après avoir été mené",1,"a été mené au score à un moment"]]],
+  ["Compétences liées à la gestion de la fin de combat",[[2,"w","Conserver l'avantage",1,"mène à 1 min de la fin"],[3,"w","Revenir au score",1,"mené à 1 min de la fin"],[4,"w","Faire la différence",1,"égalité à 1 min de la fin"],[9,"w","Gagner au golden score",1]]],
   ["Compétences liées à la gestion des shidos",[[7,"f","Obtenir le 1er shido",1,"à 0-0"],[7,"w","Gagner après le 1er shido obtenu",1],[8,"w","Gagner après le 1er shido pris",1],[5,"w","Exploiter 2 shidos adverses",1],[6,"w","Gagner avec 2 shidos pris",1]]]
 ];
-function tactRing(v,eq,dir){
+const TACT_GAP=10,TACT_MIN=5; // seuil d'écart (points) et nombre minimum de combats pour juger
+function tactLevel(v,eq,dir,n){if(v==null)return"na";if(n<TACT_MIN)return"few";if(eq==null)return"na";const g=Math.round(v-eq)*dir;return g>=TACT_GAP?"g":g<=-TACT_GAP?"b":"m"}
+const TACT_COL={g:"#1f8a4c",m:"#e8890c",b:"#ce1126",few:"#b9b3bd",na:"var(--blue)"};
+function tactRing(v,eq,lv){
   // anneau extérieur coloré = athlète ; anneau intérieur fin et gris = équipe
-  const R1=33,R2=22,c1=2*Math.PI*R1,c2=2*Math.PI*R2,cl=x=>Math.max(0,Math.min(100,x));
-  const good=v!=null&&eq!=null?(v-eq)*dir:null,col=good==null?"var(--blue)":good>=5?"#1f8a4c":good<=-5?"var(--red)":"var(--blue)";
+  const R1=33,R2=22,c1=2*Math.PI*R1,c2=2*Math.PI*R2,cl=x=>Math.max(0,Math.min(100,x)),col=TACT_COL[lv];
   const arc=(r,c,x,stroke,w)=>x?`<circle cx="40" cy="40" r="${r}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(cl(x)/100*c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 40 40)"/>`:"";
-  return`<svg viewBox="0 0 80 80" class="tring"><circle cx="40" cy="40" r="${R1}" fill="none" stroke="var(--line)" stroke-width="8"/>${arc(R1,c1,v,col,8)}${eq!=null?`<circle cx="40" cy="40" r="${R2}" fill="none" stroke="var(--line)" stroke-width="4"/>${arc(R2,c2,eq,"#9a949f",4)}`:""}<text x="40" y="44.5" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${v==null?"–":Math.round(v)+"%"}</text></svg>`;
+  return`<svg viewBox="0 0 80 80" class="tring"><circle cx="40" cy="40" r="${R1}" fill="none" stroke="${lv==="few"?"#d9d4dc":"var(--line)"}" stroke-width="8"${lv==="few"?' stroke-dasharray="5 4"':""}/>${lv==="few"?"":arc(R1,c1,v,col,8)}${eq!=null?`<circle cx="40" cy="40" r="${R2}" fill="none" stroke="var(--line)" stroke-width="4"/>${arc(R2,c2,eq,"#9a949f",4)}`:""}<text x="40" y="44.5" text-anchor="middle" font-size="13" font-weight="700" fill="${lv==="b"&&!v?"#ce1126":lv==="few"?"var(--mut)":"var(--ink)"}">${v==null?"–":Math.round(v)+"%"}</text></svg>`;
 }
 function tactVisual(R,C){
   const N=R.N,CT=C&&C.tact;
-  return`<div class="tcomp">${TACT_COMP.map(([t,items])=>`<section class="tblock"><h3>${t}</h3><div class="tgrid">${items.map(([i,k,lbl,dir,hint])=>{
-    const r=R.tact[i],e=CT?CT[i]:null,v=k==="f"?r.freq:(r.tot?r.win:null),ev=e?(k==="f"?e.freq:e.win):null;
-    const base=k==="f"?`${r.tot} / ${N} combats`:(r.tot?`${r.v} V / ${r.tot} combat${r.tot>1?"s":""}`:"jamais rencontré");
-    const d=v!=null&&ev!=null?v-ev:null,g=d==null?"":(d*dir>=5?"g":d*dir<=-5?"b":"");
-    return`<div class="titem">${tactRing(v,ev,dir)}<b>${lbl}</b>${hint?`<small class="thint">${hint}</small>`:""}<span class="note">${base}</span>${ev!=null?`<span class="teq"><span class="tdot"></span>${esc(C.short)} ${fp(ev)}${d!=null?` · <i class="${g}">${d>0?"+":""}${Math.round(d)} pts</i>`:""}</span>`:""}</div>`}).join("")}</div></section>`).join("")}</div>`;
+  const legend=`<div class="tleg"><span><i style="border-color:${TACT_COL.g}"></i>Point fort <small>(${TACT_GAP} pts ou plus au-dessus de l'équipe)</small></span><span><i style="border-color:${TACT_COL.m}"></i>Standard <small>(moins de ${TACT_GAP} pts d'écart avec l'équipe)</small></span><span><i style="border-color:${TACT_COL.b}"></i>Point d'amélioration <small>(${TACT_GAP} pts ou plus en dessous de l'équipe)</small></span><span><i class="few"></i>Moins de ${TACT_MIN} combats : pas assez pour juger</span>${CT?`<span><i class="eq"></i>Anneau intérieur : ${esc(C.label)}</span>`:""}</div>`;
+  return legend+`<div class="tcomp">${TACT_COMP.map(([t,items])=>`<section class="tblock"><h3>${t}</h3><div class="tgrid">${items.map(([i,k,lbl,dir,hint])=>{
+    const r=R.tact[i];if(!r)return"";const e=CT?CT[i]:null,n=k==="f"?(r.base??N):r.tot,v=k==="f"?(n?r.freq:null):(r.tot?r.win:null),ev=e?(k==="f"?e.freq:e.win):null;
+    const base=k==="f"?`${r.tot} / ${n} combats`:(r.tot?`${r.v} V / ${r.tot} combat${r.tot>1?"s":""}`:"jamais rencontré");
+    const lv=tactLevel(v,ev,dir,n),d=v!=null&&ev!=null?v-ev:null,g=lv==="g"?"g":lv==="b"?"b":lv==="m"?"m":"";
+    return`<div class="titem lv-${lv}">${tactRing(v,ev,lv)}<b>${lbl}</b>${hint?`<small class="thint">${hint}</small>`:""}<span class="note">${base}</span>${ev!=null?`<span class="teq"><span class="tdot"></span>${esc(C.short)} ${fp(ev)}${d!=null&&lv!=="few"?` · <i class="${g}">${d>0?"+":""}${Math.round(d)} pts</i>`:""}</span>`:""}</div>`}).join("")}</div></section>`).join("")}</div>`;
 }
 const pill=(w,gv)=>w==null?'<span class="pill">–</span>':`<span class="pill ${w>=gv+10?"g":w<=gv-10?"b":""}">${fp(w)}</span>`;
 const freqCell=(f,t,N,eq)=>bar(f||0,100,false,`${fp(f)} <span class="note">${t}/${N}</span>`,eq).replace('class="pbar ','class="pbar f ');
@@ -277,7 +284,7 @@ function renderStats(){
   <div class="card"><h2>Radar technique</h2><p class="sub">${radarMode==="fam"?"Tachi waza : points par combat, par famille de techniques debout.":"Tachi waza : les 8 techniques debout les plus présentes, en nombre de scores."}</p>
    <div class="chips" id="rdMode" style="margin-bottom:6px"><button class="chip ${radarMode==="fam"?"on":""}" data-rm="fam">Familles</button><button class="chip ${radarMode==="tech"?"on":""}" data-rm="tech">Tachi waza</button></div>
    <div class="legend"><span>Marqués</span><span class="r">Pris</span>${teamAx&&teamAx.every(v=>v!=null)?`<span class="t">${esc(C.short)} (marqués)</span>`:""}</div>${radarSVG(rd.axes,teamAx)}</div>
-  <div class="card full"><h2>Analyse tactique · compétences</h2><p class="sub">Chaque anneau = une compétence, en %. ${C&&C.tact?`Anneau extérieur : l'athlète ; anneau intérieur gris : ${esc(C.label)}. Vert : 5 points ou plus au-dessus ; rouge : 5 points ou plus en dessous.`:""}</p>
+  <div class="card full"><h2>Analyse tactique · compétences</h2><p class="sub">Chaque anneau = une compétence, en %. L'anneau extérieur montre l'athlète, l'anneau intérieur gris l'équipe.</p>
    ${tactVisual(R,C)}
    <details style="margin-top:12px"><summary class="note">Tableau détaillé des situations</summary><p class="note">Fréquence : part des combats où la situation se produit. Pastille : % de victoires (bleue si 10 points au-dessus de la moyenne, rouge si 10 points en dessous).</p>
    <div class="tw"><table><thead><tr><th>Situation</th><th>Fréquence</th><th class="n">% V</th></tr></thead><tbody>${tRows}</tbody></table></div></details></div>
