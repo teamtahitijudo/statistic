@@ -211,3 +211,4 @@ body.ro .kpis{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
 .teq{font-size:12px;color:var(--mut)}.teq i{font-style:normal;font-weight:700}.teq i.g{color:#1f8a4c}.teq i.b{color:var(--red)}
 @media(max-width:420px){.tgrid{grid-template-columns:1fr 1fr}.tring{width:66px;height:66px}}
 @media print{.titem{break-inside:avoid}}
+.tdot{display:inline-block;width:9px;height:9px;border-radius:50%;border:2.5px solid #9a949f;margin-right:4px;vertical-align:-1px}

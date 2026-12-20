@@ -223,10 +223,11 @@ const TACT_COMP=[
   ["Compétences liées à la gestion des shidos",[[7,"f","Obtenir le 1er shido",1,"à 0-0"],[7,"w","Gagner après le 1er shido obtenu",1],[8,"w","Gagner après le 1er shido pris",1],[5,"w","Exploiter 2 shidos adverses",1],[6,"w","Gagner avec 2 shidos pris",1]]]
 ];
 function tactRing(v,eq,dir){
-  const r=30,c=2*Math.PI*r,val=v==null?0:Math.max(0,Math.min(100,v));
+  // anneau extérieur coloré = athlète ; anneau intérieur fin et gris = équipe
+  const R1=33,R2=22,c1=2*Math.PI*R1,c2=2*Math.PI*R2,cl=x=>Math.max(0,Math.min(100,x));
   const good=v!=null&&eq!=null?(v-eq)*dir:null,col=good==null?"var(--blue)":good>=5?"#1f8a4c":good<=-5?"var(--red)":"var(--blue)";
-  let tick="";if(eq!=null){const a=-Math.PI/2+eq/100*2*Math.PI,x1=40+Math.cos(a)*22,y1=40+Math.sin(a)*22,x2=40+Math.cos(a)*38,y2=40+Math.sin(a)*38;tick=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>`}
-  return`<svg viewBox="0 0 80 80" class="tring"><circle cx="40" cy="40" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/>${!v?"":`<circle cx="40" cy="40" r="${r}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(val/100*c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 40 40)"/>`}${tick}<text x="40" y="45" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)">${v==null?"–":Math.round(v)+"%"}</text></svg>`;
+  const arc=(r,c,x,stroke,w)=>x?`<circle cx="40" cy="40" r="${r}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(cl(x)/100*c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 40 40)"/>`:"";
+  return`<svg viewBox="0 0 80 80" class="tring"><circle cx="40" cy="40" r="${R1}" fill="none" stroke="var(--line)" stroke-width="8"/>${arc(R1,c1,v,col,8)}${eq!=null?`<circle cx="40" cy="40" r="${R2}" fill="none" stroke="var(--line)" stroke-width="4"/>${arc(R2,c2,eq,"#9a949f",4)}`:""}<text x="40" y="44.5" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${v==null?"–":Math.round(v)+"%"}</text></svg>`;
 }
 function tactVisual(R,C){
   const N=R.N,CT=C&&C.tact;
@@ -234,7 +235,7 @@ function tactVisual(R,C){
     const r=R.tact[i],e=CT?CT[i]:null,v=k==="f"?r.freq:(r.tot?r.win:null),ev=e?(k==="f"?e.freq:e.win):null;
     const base=k==="f"?`${r.tot} / ${N} combats`:(r.tot?`${r.v} V / ${r.tot} combat${r.tot>1?"s":""}`:"jamais rencontré");
     const d=v!=null&&ev!=null?v-ev:null,g=d==null?"":(d*dir>=5?"g":d*dir<=-5?"b":"");
-    return`<div class="titem">${tactRing(v,ev,dir)}<b>${lbl}</b>${hint?`<small class="thint">${hint}</small>`:""}<span class="note">${base}</span>${ev!=null?`<span class="teq">${esc(C.short)} ${fp(ev)}${d!=null?` · <i class="${g}">${d>0?"+":""}${Math.round(d)} pts</i>`:""}</span>`:""}</div>`}).join("")}</div></section>`).join("")}</div>`;
+    return`<div class="titem">${tactRing(v,ev,dir)}<b>${lbl}</b>${hint?`<small class="thint">${hint}</small>`:""}<span class="note">${base}</span>${ev!=null?`<span class="teq"><span class="tdot"></span>${esc(C.short)} ${fp(ev)}${d!=null?` · <i class="${g}">${d>0?"+":""}${Math.round(d)} pts</i>`:""}</span>`:""}</div>`}).join("")}</div></section>`).join("")}</div>`;
 }
 const pill=(w,gv)=>w==null?'<span class="pill">–</span>':`<span class="pill ${w>=gv+10?"g":w<=gv-10?"b":""}">${fp(w)}</span>`;
 const freqCell=(f,t,N,eq)=>bar(f||0,100,false,`${fp(f)} <span class="note">${t}/${N}</span>`,eq).replace('class="pbar ','class="pbar f ');
@@ -276,7 +277,7 @@ function renderStats(){
   <div class="card"><h2>Radar technique</h2><p class="sub">${radarMode==="fam"?"Tachi waza : points par combat, par famille de techniques debout.":"Tachi waza : les 8 techniques debout les plus présentes, en nombre de scores."}</p>
    <div class="chips" id="rdMode" style="margin-bottom:6px"><button class="chip ${radarMode==="fam"?"on":""}" data-rm="fam">Familles</button><button class="chip ${radarMode==="tech"?"on":""}" data-rm="tech">Tachi waza</button></div>
    <div class="legend"><span>Marqués</span><span class="r">Pris</span>${teamAx&&teamAx.every(v=>v!=null)?`<span class="t">${esc(C.short)} (marqués)</span>`:""}</div>${radarSVG(rd.axes,teamAx)}</div>
-  <div class="card full"><h2>Analyse tactique · compétences</h2><p class="sub">Chaque anneau = une compétence, en %. ${C&&C.tact?`Trait noir : ${esc(C.label)}. Vert : 5 points ou plus au-dessus ; rouge : 5 points ou plus en dessous.`:""}</p>
+  <div class="card full"><h2>Analyse tactique · compétences</h2><p class="sub">Chaque anneau = une compétence, en %. ${C&&C.tact?`Anneau extérieur : l'athlète ; anneau intérieur gris : ${esc(C.label)}. Vert : 5 points ou plus au-dessus ; rouge : 5 points ou plus en dessous.`:""}</p>
    ${tactVisual(R,C)}
    <details style="margin-top:12px"><summary class="note">Tableau détaillé des situations</summary><p class="note">Fréquence : part des combats où la situation se produit. Pastille : % de victoires (bleue si 10 points au-dessus de la moyenne, rouge si 10 points en dessous).</p>
    <div class="tw"><table><thead><tr><th>Situation</th><th>Fréquence</th><th class="n">% V</th></tr></thead><tbody>${tRows}</tbody></table></div></details></div>
