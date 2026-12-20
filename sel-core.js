@@ -144,9 +144,10 @@ window.SELC = (function () {
     const L = D.ath.map(a => one(a, F)).filter(x => x.s.N > 0); if (!L.length) return null;
     const v = {}, t = {};
     for (const c of CRIT) { if (/^sp/.test(c[0]) || !c[4]) continue; const xs = L.map(x => x.v[c[0]]).filter(x => x != null); v[c[0]] = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null }
-    const tech = {}; let N = 0; for (const x of L) { N += x.s.N; for (const [k, p] of Object.entries(x.s.tech)) tech[k] = (tech[k] || 0) + p }
-    const top = Object.entries(tech).sort((a, b) => b[1] - a[1]);
-    [0, 1, 2].forEach(i => { v["sp" + i] = top[i] ? top[i][1] / N : null; t["sp" + i] = top[i] ? techName(top[i][0]) : "" });
+    // spécial, 1re et 2e techniques complémentaires : moyenne, sur les athlètes, des points par combat de LEUR meilleure technique
+    // (puis de leur 2e, de leur 3e). Un athlète qui n'a pas de 2e ou 3e technique qui marque compte pour 0.
+    let N = 0; for (const x of L) N += x.s.N;
+    [0, 1, 2].forEach(i => { v["sp" + i] = L.reduce((a, x) => a + (x.v["sp" + i] || 0), 0) / L.length; t["sp" + i] = "moyenne des athlètes" });
     const avgC = k => [0, 1, 2, 3, 4, 5].map(i => L.reduce((a, x) => a + (x[k] ? x[k][i] : 0), 0) / L.length);
     const byC = {}; for (const x of L) for (const [co, b] of Object.entries(x.s.byC)) { const o = byC[co] = byC[co] || { n: 0, v: 0, r: 0, k: 0 }; o.n += b.n; o.v += b.v; o.r += b.v / b.n; o.k++ }
     for (const o of Object.values(byC)) { o.rate = o.r / o.k; delete o.r }
@@ -157,7 +158,11 @@ window.SELC = (function () {
   function pooled(F) {
     const L = D.ath.filter(a => stats(a, F).N > 0); if (!L.length) return null;
     const P = one({ name: TEAM2, comps: L.flatMap(a => a.comps), fights: L.flatMap(a => a.fights) }, F);
-    P.v.N = P.s.N / L.length; P.s = { ...P.s, nAth: L.length, pooled: 1 }; P.byC = P.s.byC; return P;
+    P.v.N = P.s.N / L.length;
+    // spéciaux : points de la meilleure technique (2e, 3e) de chaque athlète, cumulés, rapportés à tous les combats
+    const O = L.map(a => one(a, F)), NT = O.reduce((x, o) => x + o.s.N, 0);
+    [0, 1, 2].forEach(i => { P.v["sp" + i] = NT ? O.reduce((x, o) => x + (topT(o.s, i) ? topT(o.s, i)[1] : 0), 0) / NT : null; if (P.t) P.t["sp" + i] = "meilleures techniques de chaque athlète" });
+    P.s = { ...P.s, nAth: L.length, pooled: 1 }; P.byC = P.s.byC; return P;
   }
 
   // ---------- menu des critères (rubriques + critères à cocher) ----------
