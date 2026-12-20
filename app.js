@@ -28,14 +28,14 @@ const decided=s=>s.I>0||s.W>=2||s.S>=3||s.H>0||s.B>0;
 const isBless=e=>e.k==="bless";
 function analyse(f){
   const D=(+f.dur||4)*60,seq=seqOf(f.ev||[],D),sc={M:blank(),P:blank()};
-  let first=null,firstSh=null,firstEnds=false,everLead=false,everTrail=false,nScM=0;
+  let first=null,firstSh=null,firstEnds=false,everLead=false,everTrail=false,nScM=0,lead2sh=false,endT=null;
   // qui mène au score (shidos exclus) : waza-ari d'abord, puis yuko
   const lead=()=>{const a=sc.M,b=sc.P;return a.W!==b.W?(a.W>b.W?"M":"P"):a.Y!==b.Y?(a.Y>b.Y?"M":"P"):""};
   for(const e of seq){
     e.b=e.gs?4:e.tm==null?null:Math.min(3,Math.max(0,Math.floor((D-e.tm)/60)));
     const o=sc[e.s];
     if(isBless(e)){o.B++;e.pts=0;continue}                       // Ippon sur blessure : victoire, 0 point, pas une technique
-    if(e.t==="S"){o.S++;e.ord=o.S;e.pts=o.S>=3?10:0;
+    if(e.t==="S"){o.S++;e.ord=o.S;e.pts=o.S>=3?10:0;if(e.s==="P"&&o.S===2&&!decided(sc.M)&&lead()==="M")lead2sh=true;
       // shidos simultanés (même temps, chacun le sien) : personne n'a « le 1er shido »
       if(!firstSh&&!first)firstSh=e.tm!=null&&seq.some(x=>x!==e&&x.t==="S"&&x.s!==e.s&&x.tm===e.tm&&!!x.gs===!!e.gs)?"=":e.s}
     else{o[e.t]++;
@@ -49,14 +49,17 @@ function analyse(f){
   let lm=null;
   if(!ended){const a=st.M,b=st.P;lm=a.W>b.W||(a.W===b.W&&a.Y>b.Y)?"lead":(b.W>a.W||(a.W===b.W&&b.Y>a.Y))?"trail":"tie"}
   const gs=seq.some(e=>e.gs);
-  return{seq,sc,first,firstSh,lm,gs,firstEnds,everLead,everTrail,again:first==="M"&&nScM>=2};
+  // durée effective : jusqu'au score décisif, sinon temps réglementaire + golden score
+  {const sM=blank(),sP=blank();for(const e of seq){const o=e.s==="M"?sM:sP;if(isBless(e))o.B++;else o[e.t==="S"?"S":e.t]++;if(decided(sM)||decided(sP)){endT=e.tm==null?null:(e.gs?D+e.tm:D-e.tm);break}}
+   if(endT==null)endT=D+Math.max(0,...seq.filter(e=>e.gs&&e.tm!=null).map(e=>e.tm))}
+  return{seq,sc,first,firstSh,lm,gs,firstEnds,everLead,everTrail,again:first==="M"&&nScM>=2,lead2sh,endT};
 }
 function suggest(f){const a=analyse(f).sc,m=a.M,p=a.P;if(decided(m)&&!decided(p))return"V";if(decided(p)&&!decided(m))return"D";if(m.W!==p.W)return m.W>p.W?"V":"D";if(m.Y!==p.Y)return m.Y>p.Y?"V":"D";return""}
 function stats(fights){
   const N=fights.length,V=fights.filter(f=>f.res==="V").length;
   const A=fights.map(f=>({f,a:analyse(f)}));
   const tri=(lbl,p,b)=>{const s=A.filter(x=>p(x.a,x.f));const v=s.filter(x=>x.f.res==="V").length;return{lbl,tot:s.length,v,d:s.length-v,base:b?A.filter(x=>b(x.a,x.f)).length:N}};
-  const tact=[tri("Marque en 1er (hors shido)",a=>a.first==="M"),tri("Prend en 1er (hors shido)",a=>a.first==="P"),tri("Mène à l'entrée de la dernière minute",a=>a.lm==="lead"),tri("Mené à l'entrée de la dernière minute",a=>a.lm==="trail"),tri("Égalité à l'entrée de la dernière minute",a=>a.lm==="tie"),tri("Adversaire à 2 shidos ou +",a=>a.sc.M.S>=2),tri("A pris 2 shidos ou +",a=>a.sc.P.S>=2),tri("Obtient le 1er shido à 0-0",a=>a.firstSh==="M"),tri("Prend le 1er shido à 0-0",a=>a.firstSh==="P"),tri("Golden score",a=>a.gs),tri("A mené au score à un moment",a=>a.everLead),tri("A été mené au score à un moment",a=>a.everTrail),tri("Marque à nouveau après avoir ouvert le score",a=>a.again,a=>a.first==="M"&&!a.firstEnds)];
+  const tact=[tri("Marque en 1er (hors shido)",a=>a.first==="M"),tri("Prend en 1er (hors shido)",a=>a.first==="P"),tri("Mène à l'entrée de la dernière minute",a=>a.lm==="lead"),tri("Mené à l'entrée de la dernière minute",a=>a.lm==="trail"),tri("Égalité à l'entrée de la dernière minute",a=>a.lm==="tie"),tri("Adversaire à 2 shidos ou +",a=>a.sc.M.S>=2),tri("A pris 2 shidos ou +",a=>a.sc.P.S>=2),tri("Obtient le 1er shido à 0-0",a=>a.firstSh==="M"),tri("Prend le 1er shido à 0-0",a=>a.firstSh==="P"),tri("Golden score",a=>a.gs),tri("A mené au score à un moment",a=>a.everLead),tri("A été mené au score à un moment",a=>a.everTrail),tri("Marque à nouveau après avoir ouvert le score",a=>a.again,a=>a.first==="M"&&!a.firstEnds),tri("Mène au score au moment de son 2e shido",a=>a.lead2sh),tri("2 shidos pris ou + dans un combat de plus de 3 min",a=>a.sc.P.S>=2&&a.endT>180)];
   const rh={M:[0,0,0,0,0],P:[0,0,0,0,0]},cnt={M:{},P:{}},fam={M:{},P:{}},tech={M:{},P:{}};
   for(const k in FAM){fam.M[k]=0;fam.P[k]=0}
   for(const {a} of A)for(const e of a.seq){
@@ -222,8 +225,8 @@ function radarSVG(axes,team){
 // [titre, [[index tact, "f"=fréquence | "w"=% victoires, libellé, sens (1 = plus haut mieux, -1 = plus bas mieux)], …]]
 const TACT_COMP=[
   ["Compétences liées à l'ouverture du score",[[0,"f","Marquer en premier",1],[0,"w","Gagner après avoir marqué en premier",1],[1,"f","L'adversaire marque en premier",-1,"plus bas = mieux"],[1,"w","Renverser après le 1er score adverse",1]]],
-  ["Compétences liées à la gestion du score",[[12,"f","Creuser l'écart",1,"marque à nouveau après avoir ouvert le score"],[10,"w","Gagner après avoir mené",1,"a mené au score à un moment"],[11,"w","Gagner après avoir été mené",1,"a été mené au score à un moment"]]],
-  ["Compétences liées à la gestion de la fin de combat",[[2,"w","Conserver l'avantage",1,"mène à 1 min de la fin"],[3,"w","Revenir au score",1,"mené à 1 min de la fin"],[4,"w","Faire la différence",1,"égalité à 1 min de la fin"],[9,"w","Gagner au golden score",1]]],
+  ["Compétences liées à la gestion du score",[[0,"w","Conserver le score",1,"quand je marque en premier"],[13,"w","Conserver l'avantage avec 2 shidos",1,"je mène quand je prends mon 2e shido"],[2,"w","Conserver l'avantage dans la dernière minute",1,"je mène à 1 min de la fin"],[12,"f","Creuser l'écart",1,"marque à nouveau après avoir ouvert le score"],[10,"w","Gagner après avoir mené",1,"a mené au score à un moment"],[11,"w","Gagner après avoir été mené",1,"a été mené au score à un moment"]]],
+  ["Compétences liées à la gestion de la fin de combat",[[2,"w","Conserver l'avantage",1,"je mène à 1 min de la fin"],[3,"w","Revenir au score et s'imposer",1,"je suis mené à 1 min de la fin"],[4,"w","Faire la différence",1,"égalité à 1 min de la fin"],[14,"w","Gagner avec 2 shidos pris",1,"combats de plus de 3 min"],[9,"w","Gagner au golden score",1]]],
   ["Compétences liées à la gestion des shidos",[[7,"f","Obtenir le 1er shido",1,"à 0-0"],[7,"w","Gagner après le 1er shido obtenu",1],[8,"w","Gagner après le 1er shido pris",1],[5,"w","Exploiter 2 shidos adverses",1],[6,"w","Gagner avec 2 shidos pris",1]]]
 ];
 const TACT_GAP=10,TACT_MIN=5; // seuil d'écart (points) et nombre minimum de combats pour juger
