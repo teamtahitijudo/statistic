@@ -120,7 +120,7 @@ function renderFilters(){
   $("athList").innerHTML=ath.map(a=>`<option value="${esc(a)}">`).join("");
 }
 function renderKpis(){
-  if(GH_MODE==="athlete"&&S.athletes&&S.athletes.length){athleteKpis();return}
+  if(ATHV()&&S.athletes&&S.athletes.length){athleteKpis();return}
   const {cs,fights}=scoped(F),st=stats(fights);
   const med=cs.filter(c=>["OR","AR","BR"].includes(c.place)).length;
   const k=[[st.N,"combats"],[st.N?pct(st.V,st.N)+" %":"–","de victoires"],[fmt(st.N?st.ptsM/st.N:NaN),"pts marqués / combat"],[fmt(st.N?st.ptsP/st.N:NaN),"pts pris / combat"],[st.div,"techniques debout différentes"],[med+" / "+cs.length,"médailles / compét."]];
@@ -293,11 +293,11 @@ function tactVisual(R,C){
 const pill=(w,gv)=>w==null?'<span class="pill">–</span>':`<span class="pill ${w>=gv+10?"g":w<=gv-10?"b":""}">${fp(w)}</span>`;
 const freqCell=(f,t,N,eq)=>bar(f||0,100,false,`${fp(f)} <span class="note">${t}/${N}</span>`,eq).replace('class="pbar ','class="pbar f ');
 const eqTxt=v=>v==null?"":`<div class="eq">éq. ${fp(v)}</div>`;
-const BIL_WRAP=()=>`<div id="bilWrap" class="card" hidden style="margin-bottom:16px"><div class="noprint compH"><div><h2>Bilan statistique</h2><p class="sub">${GH_MODE==="athlete"?"Toutes tes compétences":"Toutes les compétences de l'athlète choisi"}, comparées à la moyenne de l'équipe, avec le code couleur. Le bilan suit les filtres de la page (${GH_MODE==="athlete"?"":"athlète, "}compétition, catégorie).</p></div><span style="display:flex;gap:8px"><button class="primary" id="bilPdf">Télécharger en PDF</button><button id="bilClose">Fermer</button></span></div><div id="bilOut"></div></div>`;
+const BIL_WRAP=()=>`<div id="bilWrap" class="card" hidden style="margin-bottom:16px"><div class="noprint compH"><div><h2>Bilan statistique</h2><p class="sub">${ATHV()?"Toutes tes compétences":"Toutes les compétences de l'athlète choisi"}, comparées à la moyenne de l'équipe, avec le code couleur. Le bilan suit les filtres de la page (${ATHV()?"":"athlète, "}compétition, catégorie).</p></div><span style="display:flex;gap:8px"><button class="primary" id="bilPdf">Télécharger en PDF</button><button id="bilClose">Fermer</button></span></div><div id="bilOut"></div></div>`;
 let bilShown=false;
 function renderStats(){
   const R=report(),N=R.N;
-  if(!N){$("v-stats").innerHTML=`<div class="card empty">${mode==="wait"?"Chargement des combats…":(GH_MODE==="athlete"?"Aucun combat enregistré pour l'instant. Tes statistiques apparaîtront dès que ton entraîneur aura ajouté tes combats.":"Aucun combat pour ce filtre. Ouvre « Saisir un combat » pour commencer.")}</div>`;return}
+  if(!N){$("v-stats").innerHTML=`<div class="card empty">${mode==="wait"?"Chargement des combats…":(ATHV()?"Aucun combat enregistré pour l'instant. Tes statistiques apparaîtront dès que ton entraîneur aura ajouté tes combats.":"Aucun combat pour ce filtre. Ouvre « Saisir un combat » pour commencer.")}</div>`;return}
   const gv=R.gv,C=R.cmp,who=esc(F.ath||"Sélection");
   const eqLeg=C?`<span class="t">${esc(C.short)} : ${esc(C.label)}</span>`:"";
   const tRows=R.tact.map((r,i)=>{const e=C&&C.tact?C.tact[i]:null;return`<tr><td>${r.lbl}</td><td>${freqCell(r.freq,r.tot,N,e?e.freq:null)}</td><td class="n">${r.tot?pill(r.win,gv):"–"}${e?eqTxt(e.win):""}</td></tr>`}).join("");
@@ -321,8 +321,8 @@ function renderStats(){
   const rd=radarData(R),teamAx=radarMode==="fam"&&C&&C.fam?RADAR_FAM.map(([k])=>eqF(k,"m")):radarMode==="sys"&&C&&C.fam?RADAR_SYS.map(([,,ks])=>{const v=ks.map(k=>eqF(k,"m"));return v.some(x=>x==null)?null:v.reduce((a,x)=>a+x,0)}):null;
   const choices=cmpChoices();
   const sel=`<select id="cmpSel" aria-label="Comparer à" style="width:auto"><option value="auto" ${cmpMode==="auto"?"selected":""}>Comparer : automatique</option>${choices.map(([k,v])=>`<option value="${k}" ${cmpMode===k?"selected":""}>Comparer : ${esc(v.label)}</option>`).join("")}<option value="none" ${cmpMode==="none"?"selected":""}>Sans comparaison</option></select>`;
-  $("v-stats").innerHTML=`<div class="exp"><span class="note">${esc(R.scope)}</span><span style="display:flex;gap:8px;flex-wrap:wrap">${sel}${GH_MODE==="athlete"?`<span class="xmenu"><button id="xMenu" aria-haspopup="true" aria-expanded="false">Exporter ▾</button><span class="xmenuP" id="xMenuP" hidden><button id="xSyn">Exporter la synthèse statistique</button><button id="xInd">Exporter les données individualisées</button></span></span>`:`<button id="xBil" class="primary">Bilan statistique</button><button id="xXlsx">Exporter Excel</button><button id="xPdf">Exporter PDF</button>`}</span></div>${GH_MODE==="athlete"?"":BIL_WRAP()}
-  ${GH_MODE==="athlete"?`<div id="ixWrap" class="card" hidden style="margin-bottom:16px"><div class="noprint"><div class="compH"><div><h2>Exporter mes données individualisées</h2><p class="sub">Choisis les rubriques et les critères. Chaque chiffre est comparé à la moyenne de toute l'équipe.</p></div><button id="ixClose">Fermer</button></div>
+  $("v-stats").innerHTML=`<div class="exp"><span class="note">${esc(R.scope)}</span><span style="display:flex;gap:8px;flex-wrap:wrap">${sel}${ATHV()?`<span class="xmenu"><button id="xMenu" aria-haspopup="true" aria-expanded="false">Exporter ▾</button><span class="xmenuP" id="xMenuP" hidden><button id="xSyn">Exporter la synthèse statistique</button><button id="xInd">Exporter les données individualisées</button></span></span>`:`${TEAMV?"":`<button id="xBil" class="primary">Bilan statistique</button>`}<button id="xXlsx">Exporter Excel</button><button id="xPdf">Exporter PDF</button>`}</span></div>${ATHV()?"":BIL_WRAP()}
+  ${ATHV()?`<div id="ixWrap" class="card" hidden style="margin-bottom:16px"><div class="noprint"><div class="compH"><div><h2>Exporter mes données individualisées</h2><p class="sub">Choisis les rubriques et les critères. Chaque chiffre est comparé à la moyenne de toute l'équipe.</p></div><button id="ixClose">Fermer</button></div>
     <div class="row"><div><label for="ixEv">Compétition</label><select id="ixEv"></select></div><div><label for="ixCat">Catégorie</label><select id="ixCat"></select></div></div>
     <label>Critères</label><div id="ixMenu"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="primary" id="ixGo">Afficher l'analyse</button><button id="ixPdf" disabled>Télécharger en PDF</button></div></div>
     <div id="ixOut" style="margin-top:14px"></div></div>${BIL_WRAP()}<div id="profil" style="margin-bottom:16px"></div>`:""}
@@ -352,7 +352,7 @@ function renderStats(){
     <div><label for="rfNewK">Ajouter une technique</label><select id="rfNewK"><option value="">—</option>${[["nw",TK.nw.l,"nw"]].concat(TECH.filter(t=>t[2]!=="san"&&t[2]!=="nw")).filter(t=>!(REF&&REF.tech&&(t[0] in REF.tech))).map(t=>`<option value="${t[0]}">${t[1]}</option>`).join("")}</select></div><div><label for="rfNewV">Valeur</label><input id="rfNewV" inputmode="decimal"></div></div>
    <button class="primary" id="rfSave">Enregistrer la référence</button> <span class="note">Laisse vide ce que tu ne connais pas.</span></details>
   </div>`;
-  if(GH_MODE==="athlete")athleteExtras();
+  if(ATHV())athleteExtras();
   if(bilShown)openBilan(true);
 }
 // ---------- exports ----------
@@ -892,7 +892,8 @@ $("impGo").addEventListener("click",e=>doImport(e.currentTarget));
 // ================== Version GitHub : espace athlète (code) et espace administrateur (mot de passe) ==================
 // Tout ce qui est publié dans le dépôt est chiffré (AES-GCM, clé dérivée par PBKDF2) : sans le code d'un athlète,
 // son fichier est illisible ; sans le mot de passe administrateur, la base complète l'est aussi.
-const GH_MODE=document.body.dataset.mode||"";            // "athlete" | "admin" | "" (page d'origine)
+const GH_MODE=document.body.dataset.mode||"";
+let TEAMV=false;const ATHV=()=>GH_MODE==="athlete"&&!TEAMV; // TEAMV : code entraîneur, vue « Toute l'équipe » dans l'espace athlète            // "athlete" | "admin" | "" (page d'origine)
 const GH_REPO={owner:"teamtahitijudo",repo:"statistic",branch:"main"};
 const GH_SALT="teamtahitijudo/statistic · v1";            // sel public commun aux codes athlètes
 const GH_ITER_CODE=310000,GH_ITER_ADMIN=600000;
@@ -933,11 +934,17 @@ let TEAM_PRE=null,SEL_TEAM=null;
 async function athleteBoot(){
   document.body.classList.add("ro");mode="local";
   const open=async code=>{
-    if(normCode(code).length<8)throw new Error("Le code fait 8 caractères (ex. ABCD-EFGH).");
+    if(normCode(code).length<8)throw new Error("Le code fait 8 caractères (ex. ABCD-EFGH).");TEAMV=false;
     const {key,file}=await codeKeys(code);let box;
     try{box=await fetchJSON(file)}catch(x){throw new Error(x.status===404?"Code inconnu. Vérifie-le ou demande-le à ton entraîneur.":"Connexion impossible, réessaie dans un instant.")}
     let B;try{B=await unseal(key,box)}catch(x){throw new Error("Code inconnu. Vérifie-le ou demande-le à ton entraîneur.")}
     if(B.staff){try{sessionStorage.setItem("jstat-staff",code)}catch(e){}return staffPick(B,open)}
+    if(B.teamAll){S={athletes:B.athletes,events:B.events||[],techs:B.techs||[],comps:B.comps||[],fights:B.fights||[],imports:[]};setTechs(S.techs);
+      REF=B.ref||null;TEAM_PRE=null;SEL_TEAM=null;TEAMV=true;F={ath:"",cat:"",comp:""};try{sessionStorage.setItem("jstat-code",code)}catch(e){}
+      $("ghWho").innerHTML=`<b>Toute l'équipe</b> · données du ${esc(fdt(B.updated))} <button class="hb" id="ghSw">Changer d'athlète</button><button class="hb" id="ghOut">Se déconnecter</button>`;
+      $("ghOut").onclick=()=>{try{sessionStorage.removeItem("jstat-code");sessionStorage.removeItem("jstat-staff")}catch(e){}location.reload()};
+      $("ghSw").onclick=()=>{try{sessionStorage.removeItem("jstat-code")}catch(e){}location.reload()};
+      show("stats");renderAll();return}
     S={athletes:[B.ath],events:B.events||[],techs:B.techs||[],comps:B.comps||[],fights:B.fights||[],imports:[]};setTechs(S.techs);
     REF=B.ref||null;TEAM_PRE=B.team||null;SEL_TEAM=B.selTeam||null;F={ath:B.ath.name,cat:"",comp:""};
     try{sessionStorage.setItem("jstat-code",code)}catch(e){}
@@ -962,7 +969,7 @@ function staffPick(B,open){
     const G=new Map();for(const a of B.athletes){const k=wk(a.weight),key=k[0]*100000+k[1],lab=k[0]===3?"Sans catégorie de poids":`${k[0]===1?"Féminines":"Masculins"} · ${k[2]} kg`;if(!G.has(key))G.set(key,{lab,L:[]});G.get(key).L.push(a)}
     const box=document.createElement("div");box.id="ghLogin";box.className="ghlogin";
     box.innerHTML=`<form class="card" autocomplete="off"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><h1>Accès entraîneur</h1><p class="sub">Choisis l'athlète dont tu veux voir les statistiques.</p>
-      <label for="stSel">Athlète</label><select id="stSel">${[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>`<optgroup label="${esc(g.lab)}">${g.L.sort((x,y)=>x.name.localeCompare(y.name,"fr")).map(a=>`<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("")}</optgroup>`).join("")}</select>
+      <label for="stSel">Athlète</label><select id="stSel"><option value="${esc(normCode(sessionStorage.getItem("jstat-staff")||"")+"EQUIPE")}">Toute l'équipe</option>${[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>`<optgroup label="${esc(g.lab)}">${g.L.sort((x,y)=>x.name.localeCompare(y.name,"fr")).map(a=>`<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("")}</optgroup>`).join("")}</select>
       <p class="ghErr" id="stErr" role="alert"></p><button class="primary" type="submit">Voir ses statistiques</button>
       <p class="note" style="margin-top:14px"><a href="#" id="stOut">Se déconnecter</a></p></form>`;
     document.querySelectorAll("#ghLogin").forEach(x=>x.remove());document.body.appendChild(box);document.body.classList.add("locked");
@@ -976,7 +983,7 @@ function rythmeMain(){
   try{
     const d=selData();SELC.setData(d);const F2={ev:F.comp?evtName(F.comp):"",cat:F.cat||""};
     let me,T=null;
-    if(GH_MODE==="athlete"){const a=d.ath[0];if(!a)return"";me=Object.assign({nm:a.name},SELC.one(a,F2));const key=F2.ev?"e:"+F2.ev:F2.cat?"c:"+F2.cat:"";T=SEL_TEAM&&SEL_TEAM[key]||null}
+    if(ATHV()){const a=d.ath[0];if(!a)return"";me=Object.assign({nm:a.name},SELC.one(a,F2));const key=F2.ev?"e:"+F2.ev:F2.cat?"c:"+F2.cat:"";T=SEL_TEAM&&SEL_TEAM[key]||null}
     else if(F.ath){const a=d.ath.find(x=>x.name===F.ath);if(!a)return"";me=Object.assign({nm:a.name},SELC.one(a,F2));T=SELC.team(F2)}
     else{const t=SELC.team(F2);if(!t)return"";me=Object.assign({nm:"Équipe"},t)}
     return SELC.rythmeCard(me,T);
@@ -1059,7 +1066,7 @@ function bilTile(it){
 // athlète affiché (me) et équipe (T) au format de l'outil de sélection, pour les filtres de la page
 function bilCtx(){
   const F2={ev:F.comp?evtName(F.comp):"",cat:F.cat||""};let me=null,T=null;
-  if(GH_MODE==="athlete"){const AC=athCompare("",F2);if(!AC)return null;me=AC.A[AC.A.length-1];T=AC.hasTeam?AC.A[0]:null}
+  if(ATHV()){const AC=athCompare("",F2);if(!AC)return null;me=AC.A[AC.A.length-1];T=AC.hasTeam?AC.A[0]:null}
   else{const d=selData();SELC.setData(d);const a=F.ath?d.ath.find(x=>x.name===F.ath):null;T=SELC.team(F2);if(a)me=Object.assign({nm:a.name},SELC.one(a,F2));else{me=T;T=null}}
   return me?{me,T,F2}:null;
 }
@@ -1070,12 +1077,12 @@ function bilCrit(me,T,c){const [id,,lbl,,f,dir]=c,pct=f===SELC.CRIT.find(x=>x[0]
 function axeCard(){
   let X=null;try{X=bilCtx()}catch(e){}
   if(!X)return"";const items=SELC.CRIT.filter(c=>c[1]==="axe").map(c=>bilCrit(X.me,X.T,c));
-  return`<div class="card wide"><h2>Axes de travail spécifiques à l'identité de jeu</h2><p class="sub">${X.T?"Chaque chiffre est comparé à la moyenne de l'équipe (anneau ou barre grise).":"Moyenne de l'équipe. Choisis un athlète pour voir son code couleur."}</p>
+  return`<div class="card wide"><h2>Axes de travail spécifiques à l'identité de jeu</h2><p class="sub">${X.T?"Chaque chiffre est comparé à la moyenne de l'équipe (anneau ou barre grise).":(TEAMV?"Moyenne de l'équipe.":"Moyenne de l'équipe. Choisis un athlète pour voir son code couleur.")}</p>
    ${X.T?`<div class="tleg"><span><i style="border-color:${TACT_COL.g}"></i>Point fort</span><span><i style="border-color:${TACT_COL.m}"></i>Standard</span><span><i style="border-color:${TACT_COL.b}"></i>Point d'amélioration</span><span><i class="few"></i>Moins de ${TACT_MIN} combats</span></div>`:""}
    <div class="tgrid axeG">${items.map(bilTile).join("")}</div></div>`;
 }
 function bilItems(){
-  if(GH_MODE!=="athlete"&&!F.ath)return null;const X=bilCtx(),R=report();if(!X||!R.N)return null;
+  if(!ATHV()&&!F.ath)return null;const X=bilCtx(),R=report();if(!X||!R.N)return null;
   const {me,T,F2}=X,C=R.cmp,CT=C&&C.tact,fromCrit=c=>bilCrit(me,T,c);
   const crit=id=>fromCrit(SELC.CRIT.find(c=>c[0]===id));
   const sec=[];
@@ -1088,7 +1095,7 @@ function bilItems(){
   return{R,me,T,sec,F2};
 }
 function bilanHTML(){
-  if(GH_MODE!=="athlete"&&!F.ath)return'<p class="note">Choisis d\'abord un athlète dans le menu « Athlète » en haut de la page.</p>';
+  if(!ATHV()&&!F.ath)return'<p class="note">Choisis d\'abord un athlète dans le menu « Athlète » en haut de la page.</p>';
   const B=bilItems();if(!B)return'<p class="note">Pas encore de combats pour ce périmètre.</p>';
   const {R,sec,F2}=B,all=sec.flatMap(s=>s.groups.flatMap(g=>g.items));
   const cnt=k=>all.filter(i=>i.lv===k).length,ev=all.filter(i=>["g","m","b"].includes(i.lv)).length;
@@ -1244,7 +1251,11 @@ async function buildFiles(progress,all){
     if(prev[file]!==h){B.updated=updated;files[file]=JSON.stringify(await seal(key,B));changed++}
     progress&&progress(++i,names.length)}
   {const SB={v:1,staff:true,athletes:names.map(n=>{const a=S.athletes.find(x=>x.name===n);return{name:a.name,weight:a.weight||"",code:a.code}})};
-   const {key,file}=await codeKeys(AD.staffCode);live.add(file);const h=await sha256hex(JSON.stringify(SB));hashes[file]=h;if(prev[file]!==h){files[file]=JSON.stringify(await seal(key,SB));changed++}}
+   const {key,file}=await codeKeys(AD.staffCode);live.add(file);const h=await sha256hex(JSON.stringify(SB));hashes[file]=h;if(prev[file]!==h){files[file]=JSON.stringify(await seal(key,SB));changed++}
+   // « Toute l'équipe » : toutes les données (sans les numéros de licence ni les codes), lisibles seulement avec le code entraîneur
+   const TB={v:1,teamAll:true,athletes:S.athletes.map(a=>({name:a.name,weight:a.weight||"",lat:a.lat||"",sex:a.sex||""})),events:(S.events||[]).map(({batch,...e})=>e),techs:S.techs||[],
+     comps:S.comps.map(({batch,...c})=>c),fights:S.fights.map(({batch,...f})=>f),ref:REF||null};
+   const TK2=await codeKeys(normCode(AD.staffCode)+"EQUIPE");live.add(TK2.file);const h2=await sha256hex(JSON.stringify(TB));hashes[TK2.file]=h2;if(prev[TK2.file]!==h2){TB.updated=updated;files[TK2.file]=JSON.stringify(await seal(TK2.key,TB));changed++}}
   const st=adminState();st.updated=updated;st.pubHash=hashes;
   files["data/admin.enc"]=JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...await seal(AD.key,st)});
   return{files,updated,hashes,live,changed,total:names.length};
