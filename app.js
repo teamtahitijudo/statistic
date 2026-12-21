@@ -214,7 +214,7 @@ function radarData(R){
   const all={};for(const s of ["M","P"])for(const t of (s==="M"?R.techM:R.techP)){if(t.k==="nw"||(TK[t.k]&&(TK[t.k].f==="nw"||TK[t.k].f==="san")))continue;all[t.k]=all[t.k]||{lbl:t.lbl,f:TK[t.k]?TK[t.k].f:"",m:0,p:0};all[t.k][s==="M"?"m":"p"]=t.n}
   return{axes:techOrder(Object.values(all).sort((a,b)=>(b.m+b.p)-(a.m+a.p)).slice(0,8)),unit:"nombre de scores"};
 }
-let radarA="sys",radarD="sys";
+let radarA="sys",radarD="sys",techListG=()=>"";
 // axes d'un radar offensif (side "m") ou défensif (side "p") : {lbl, v (athlète), eq (équipe)}
 function sysAxes(R,C,side,mode){
   const cf=(k)=>C&&C.fam&&C.fam[k]&&C.fam[k][side]!=null?C.fam[k][side]:null,sum=a=>a.some(x=>x==null)?null:a.reduce((x,y)=>x+y,0);
@@ -245,7 +245,8 @@ function sysCard(R,C,side){
   const ax=sysAxes(R,C,side,mode);
   return`<div class="card"><h2>${att?"Système d'attaque":"Système de défense"}</h2><p class="sub">${subs[mode]}</p>
    <div class="chips" style="margin-bottom:6px">${[["sys","Système d'attaque"],["fam","Familles tachi waza"],["tech","Techniques tachi waza"]].map(([k,l])=>`<button class="chip ${mode===k?"on":""}" data-${att?"ra":"rd"}="${k}">${att&&k==="sys"?l:!att&&k==="sys"?"Système de défense":l}</button>`).join("")}</div>
-   <div class="legend"><span class="${att?"":"r"}">${att?"Points marqués":"Points encaissés"}</span>${ax.every(a=>a.eq!=null)?`<span class="t">${esc(C.short)}</span>`:""}</div>${radarOne(ax,col)}</div>`;
+   <div class="legend"><span class="${att?"":"r"}">${att?"Points marqués":"Points encaissés"}</span>${ax.every(a=>a.eq!=null)?`<span class="t">${esc(C.short)}</span>`:""}</div>${radarOne(ax,col)}
+   <details style="margin-top:8px"><summary class="note">${att?"Toutes les techniques qui marquent":"Toutes les techniques subies"} (tableau)</summary><p class="note">% scores : part de chaque technique dans les scores ${att?"marqués":"encaissés"} ; le ne-waza forme une seule ligne, les sanctions sont exclues.</p>${techListG(att?R.techM:R.techP,att?"M":"P")}</details></div>`;
 }
 function radarSVG(axes,team){
   if(axes.length<3)return'<p class="note">Il faut au moins 3 techniques pour tracer le radar.</p>';
@@ -312,6 +313,7 @@ function renderStats(){
   const techList=(arr,side)=>{const tq=C?(side==="M"?C.tech:C.techP)||{}:{};const hasEq=Object.keys(tq).length>0;
     const mx=Math.max(...arr.map(t=>Math.max(t.ppc,tq[t.k]||0)),0.01);
     return arr.length?`<div class="tw"><table class="techT"><thead><tr><th>Technique</th><th class="n">I/W/Y</th><th class="n">% scores</th><th>Pts / combat</th>${hasEq?`<th class="n">${esc(C.short)}</th>`:""}</tr></thead><tbody>${arr.map(t=>`<tr><td>${esc(t.lbl)}</td><td class="n">${t.I||0}/${t.W||0}/${t.Y||0}</td><td class="n"><b>${fp(t.share)}</b></td><td>${bar(t.ppc,mx,side==="P",fmt(t.ppc,2),tq[t.k])}</td>${hasEq?`<td class="n">${tq[t.k]!=null?fmt(tq[t.k],2):"–"}</td>`:""}</tr>`).join("")}</tbody></table></div>`:'<p class="note">Rien pour l\'instant.</p>'};
+  techListG=techList;
   const prof=(rows,src)=>rows.map(x=>`<tr><td>${esc(x.lbl)}</td><td>${freqCell(x.freq,x.tot,N)}</td><td class="n">${pill(x.win,gv)}${C&&C[src]&&C[src][x.k]!=null?eqTxt(C[src][x.k]):""}</td></tr>`).join("");
   const compRows=R.comps.map(c=>`<tr><td>${esc(c.name)}<br><span class="note">${esc(c.cat)} · ${c.dur} min${F.ath?"":" · "+esc(c.ath)}</span></td><td>${esc(c.place)}</td><td class="n">${c.v}/${c.n}</td><td class="n">${c.n?pill(c.win,gv):"–"}</td></tr>`).join("");
   const cmpTable=C?`<table><thead><tr><th>Indicateur</th><th class="n">${who}</th><th class="n">${esc(C.short)}</th><th class="n">Écart</th></tr></thead><tbody>${R.cmpT.map(r=>`<tr><td>${r.lbl}</td><td class="n"><b>${r.txtMe}</b></td><td class="n">${r.txtEq}</td><td class="n"><span class="dlt ${r.tone}">${r.txtD}</span></td></tr>`).join("")}</tbody></table>`
@@ -327,7 +329,7 @@ function renderStats(){
   <div class="grid">
   <div class="card wide"><h2>À retenir</h2><p class="sub">Lecture rapide. Le taux de victoire global sert de référence : <b>${fp(gv)}</b>${C&&C.win!=null?` (${esc(C.short)} : ${fp(C.win)})`:""}.</p>
    <div class="ins">${R.ins.map(i=>`<div class="in ${i.tone}"><b>${esc(i.big)}</b><span>${esc(i.txt)}</span></div>`).join("")}</div></div>
-  <div class="card"><h2>Comparaison avec le collectif</h2><p class="sub">${C?`${who} face à ${esc(C.label)}. Écart bleu : mieux que le collectif, rouge : moins bien.`:"Aucune référence d'équipe : ajoute d'autres athlètes ou renseigne la référence en bas de page."}</p>${cmpTable}</div>
+  ${axeCard()}
   <div class="wide sysPair">${sysCard(R,C,"m")}${sysCard(R,C,"p")}</div>
   <div class="card full"><h2>Analyse tactique · compétences</h2><p class="sub">Chaque anneau = une compétence, en %. L'anneau extérieur montre l'athlète, l'anneau intérieur gris l'équipe.</p>
    ${tactVisual(R,C)}
@@ -337,8 +339,6 @@ function renderStats(){
    <details style="margin-top:12px"><summary class="note">Détail par type de score</summary>
    <p class="step">Marqués</p><table><thead><tr><th></th><th class="n">M1</th><th class="n">M2</th><th class="n">M3</th><th class="n">M4</th><th class="n">GS</th><th class="n">Tot</th></tr></thead><tbody>${cRows("M")}</tbody></table>
    <p class="step">Pris</p><table><thead><tr><th></th><th class="n">M1</th><th class="n">M2</th><th class="n">M3</th><th class="n">M4</th><th class="n">GS</th><th class="n">Tot</th></tr></thead><tbody>${cRows("P")}</tbody></table></details></div>
-  <div class="card"><h2>Techniques qui marquent</h2><p class="sub">% scores : part de chaque technique dans les scores marqués. Le ne-waza (immobilisation, étranglement, clé) forme une seule ligne ; les shidos et hansokus ne sont pas des techniques.</p>${techList(R.techM,"M")}</div>
-  <div class="card"><h2>Techniques subies</h2><p class="sub">% scores : part dans les scores encaissés (ne-waza regroupé, sanctions exclues).</p>${techList(R.techP,"P")}</div>
   <div class="card"><h2>Profil des adversaires</h2><p class="sub">Fréquence de chaque profil et % de victoires contre lui.</p>
    <table><thead><tr><th>Garde</th><th>Fréquence</th><th class="n">% V</th></tr></thead><tbody>${prof(R.lat,"lat")}</tbody></table>
    <table style="margin-top:12px"><thead><tr><th>Origine</th><th>Fréquence</th><th class="n">% V</th></tr></thead><tbody>${prof(R.zone,"zone")}</tbody></table></div>
@@ -1035,15 +1035,27 @@ function bilTile(it){
   else{const mx=Math.max(it.v||0,it.eq||0)*1.15||1;vis=`<div class="bbars"><div><span style="width:${(it.v||0)/mx*100}%;background:${TACT_COL[lv]}"></span></div>${it.eq!=null?`<div class="e"><span style="width:${it.eq/mx*100}%"></span></div>`:""}<b style="color:${lv==="few"||lv==="na"?"var(--ink)":TACT_COL[lv]}">${fv}</b></div>`}
   return`<div class="titem lv-${lv}">${vis}<b>${it.lbl}</b>${it.hint?`<small class="thint">${it.hint}</small>`:""}${it.base?`<span class="note">${it.base}</span>`:""}${it.eq!=null?`<span class="teq"><span class="tdot"></span>Équipe ${fe}${lv!=="few"&&lv!=="na"?` · <i class="${lv}">${bilGap(it)}</i>`:""}</span>`:""}</div>`;
 }
-function bilItems(){
-  const F2={ev:F.comp?evtName(F.comp):"",cat:F.cat||""},R=report();let me,T=null;
+// athlète affiché (me) et équipe (T) au format de l'outil de sélection, pour les filtres de la page
+function bilCtx(){
+  const F2={ev:F.comp?evtName(F.comp):"",cat:F.cat||""};let me=null,T=null;
   if(GH_MODE==="athlete"){const AC=athCompare("",F2);if(!AC)return null;me=AC.A[AC.A.length-1];T=AC.hasTeam?AC.A[0]:null}
-  else{const d=selData();SELC.setData(d);const a=d.ath.find(x=>x.name===F.ath);if(!a)return null;me=Object.assign({nm:a.name},SELC.one(a,F2));T=SELC.team(F2)}
-  if(!R.N)return null;const C=R.cmp,CT=C&&C.tact;
-  const fromCrit=c=>{const [id,,lbl,sub,f,dir]=c,pct=f===SELC.CRIT.find(x=>x[0]==="win")[4];let v=me.v[id],eq=T&&T.v?T.v[id]:null;
-    if(pct){v=v==null?null:v*100;eq=eq==null?null:eq*100}
-    const dk=BIL_DEN[id],n=dk?me.s[dk]:null,extra=me.t&&me.t[id]?me.t[id]:"";
-    const it={id,lbl,hint:extra&&/^(sp[0-2])$/.test(id)?extra:"",v,eq,dir:dir||1,pct,int:id==="div",n,base:dk?(n?`${n} combat${n>1?"s":""}`:"jamais rencontré"):""};it.lv=bilLevel(it);return it};
+  else{const d=selData();SELC.setData(d);const a=F.ath?d.ath.find(x=>x.name===F.ath):null;T=SELC.team(F2);if(a)me=Object.assign({nm:a.name},SELC.one(a,F2));else{me=T;T=null}}
+  return me?{me,T,F2}:null;
+}
+function bilCrit(me,T,c){const [id,,lbl,,f,dir]=c,pct=f===SELC.CRIT.find(x=>x[0]==="win")[4];let v=me.v[id],eq=T&&T.v?T.v[id]:null;
+  if(pct){v=v==null?null:v*100;eq=eq==null?null:eq*100}
+  const dk=BIL_DEN[id],n=dk&&me.s?me.s[dk]:null,extra=me.t&&me.t[id]?me.t[id]:"";
+  const it={id,lbl,hint:extra&&/^(sp[0-2])$/.test(id)?extra:"",v,eq,dir:dir||1,pct,int:id==="div",n,base:dk&&n!=null?(n?`${n} combat${n>1?"s":""}`:"jamais rencontré"):""};it.lv=bilLevel(it);return it}
+function axeCard(){
+  let X=null;try{X=bilCtx()}catch(e){}
+  if(!X)return"";const items=SELC.CRIT.filter(c=>c[1]==="axe").map(c=>bilCrit(X.me,X.T,c));
+  return`<div class="card wide"><h2>Axes de travail spécifiques à l'identité de jeu</h2><p class="sub">${X.T?"Chaque chiffre est comparé à la moyenne de l'équipe (anneau ou barre grise).":"Moyenne de l'équipe. Choisis un athlète pour voir son code couleur."}</p>
+   ${X.T?`<div class="tleg"><span><i style="border-color:${TACT_COL.g}"></i>Point fort</span><span><i style="border-color:${TACT_COL.m}"></i>Standard</span><span><i style="border-color:${TACT_COL.b}"></i>Point d'amélioration</span><span><i class="few"></i>Moins de ${TACT_MIN} combats</span></div>`:""}
+   <div class="tgrid axeG">${items.map(bilTile).join("")}</div></div>`;
+}
+function bilItems(){
+  if(GH_MODE!=="athlete"&&!F.ath)return null;const X=bilCtx(),R=report();if(!X||!R.N)return null;
+  const {me,T,F2}=X,C=R.cmp,CT=C&&C.tact,fromCrit=c=>bilCrit(me,T,c);
   const crit=id=>fromCrit(SELC.CRIT.find(c=>c[0]===id));
   const sec=[];
   for(const [cat,title] of [["key","Chiffres clés"],["axe","Axes de travail spécifiques à l'identité de jeu"],["eff","Efficacité du système d'attaque"]])
