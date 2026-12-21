@@ -941,14 +941,15 @@ async function athleteBoot(){
     if(B.staff){try{sessionStorage.setItem("jstat-staff",code)}catch(e){}return staffPick(B,open)}
     if(B.teamAll){S={athletes:B.athletes,events:B.events||[],techs:B.techs||[],comps:B.comps||[],fights:B.fights||[],imports:[]};setTechs(S.techs);
       REF=B.ref||null;TEAM_PRE=null;SEL_TEAM=null;TEAMV=true;F={ath:"",cat:"",comp:""};try{sessionStorage.setItem("jstat-code",code)}catch(e){}
+      if(B.teamPre)TEAM_PRE=B.teamPre;
       let G=null;try{G=JSON.parse(sessionStorage.getItem("jstat-grp")||"null")}catch(e){}
       if(G&&G.names&&G.names.length){
         // moyennes de toute l'équipe gardées comme référence, puis on ne garde que les athlètes du groupe
-        const pre={};for(const c of ["",...new Set(S.comps.map(x=>x.cat))]){F={ath:"",cat:c,comp:""};const t=teamIndicators();if(t)pre[c]=t}F={ath:"",cat:"",comp:""};TEAM_PRE=pre;
+        if(!B.teamPre){const pre={};for(const c of ["",...new Set(S.comps.map(x=>x.cat))]){F={ath:"",cat:c,comp:""};const t=teamIndicators();if(t)pre[c]=t}F={ath:"",cat:"",comp:""};TEAM_PRE=pre}
         const keep=new Set(G.names),cids=new Set(S.comps.filter(c=>keep.has(c.athlete)).map(c=>c.id));
         S.athletes=S.athletes.filter(a=>keep.has(a.name));S.comps=S.comps.filter(c=>cids.has(c.id));S.fights=S.fights.filter(f=>cids.has(f.compId));
         const ev=new Set(S.comps.map(c=>c.evtId));S.events=S.events.filter(e=>ev.has(e.id))}
-      $("ghWho").innerHTML=`<b>${G&&G.names&&G.names.length?esc(G.label)+` (${S.athletes.length} athlète${S.athletes.length>1?"s":""})`:"Toute l'équipe"}</b> · données du ${esc(fdt(B.updated))} <button class="hb" id="ghSw">Changer d'athlète</button><button class="hb" id="ghOut">Se déconnecter</button>`;
+      $("ghWho").innerHTML=`<b>${G&&G.names&&G.names.length?esc(G.label)+` (${S.athletes.length} athlète${S.athletes.length>1?"s":""})`:B.club?"Tout le club "+esc(B.club):"Toute l'équipe"}</b> · données du ${esc(fdt(B.updated))} <button class="hb" id="ghSw">Changer d'athlète</button><button class="hb" id="ghOut">Se déconnecter</button>`;
       $("ghOut").onclick=()=>{try{sessionStorage.removeItem("jstat-code");sessionStorage.removeItem("jstat-staff");sessionStorage.removeItem("jstat-grp")}catch(e){}location.reload()};
       $("ghSw").onclick=()=>{try{sessionStorage.removeItem("jstat-code");sessionStorage.removeItem("jstat-grp")}catch(e){}location.reload()};
       show("stats");renderAll();return}
@@ -976,12 +977,12 @@ function staffPick(B,open){
     const G=new Map();for(const a of B.athletes){const k=wk(a.weight),key=k[0]*100000+k[1],lab=k[0]===3?"Sans catégorie de poids":`${k[0]===1?"Féminines":"Masculins"} · ${k[2]} kg`;if(!G.has(key))G.set(key,{lab,L:[]});G.get(key).L.push(a)}
     const GRPS=[];const grpSec=(t,L)=>L.length?`<fieldset class="stSet"><legend>${t}</legend>${L.map(([nm,names])=>{GRPS.push([nm,names]);return`<label><input type="checkbox" data-g="${GRPS.length-1}"> ${esc(nm)} <span class="note">(${names.length})</span></label>`}).join("")}</fieldset>`:"";
     const box=document.createElement("div");box.id="ghLogin";box.className="ghlogin";
-    box.innerHTML=`<form class="card" autocomplete="off"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><h1>Accès entraîneur</h1><p class="sub">Choisis l'athlète dont tu veux voir les statistiques.</p>
-      <label for="stSel">Athlète</label><select id="stSel"><option value="${esc(normCode(sessionStorage.getItem("jstat-staff")||"")+"EQUIPE")}">Toute l'équipe</option>${[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>`<optgroup label="${esc(g.lab)}">${g.L.sort((x,y)=>x.name.localeCompare(y.name,"fr")).map(a=>`<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("")}</optgroup>`).join("")}</select>
+    box.innerHTML=`<form class="card" autocomplete="off"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><h1>Accès entraîneur${B.club?` · ${esc(B.club)}`:""}</h1><p class="sub">Choisis l'athlète dont tu veux voir les statistiques.</p>
+      <label for="stSel">Athlète</label><select id="stSel"><option value="${esc(normCode(sessionStorage.getItem("jstat-staff")||"")+"EQUIPE")}">${B.club?"Tout le club "+esc(B.club):"Toute l'équipe"}</option>${[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>`<optgroup label="${esc(g.lab)}">${g.L.sort((x,y)=>x.name.localeCompare(y.name,"fr")).map(a=>`<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("")}</optgroup>`).join("")}</select>
       <p class="ghErr" id="stErr" role="alert"></p><button class="primary" type="submit">Voir ses statistiques</button>
-      <div class="stGrp"><h2>Une partie de l'équipe</h2><p class="note">Coche un ou plusieurs groupes : les statistiques portent sur tous leurs athlètes réunis, comparés à la moyenne de toute l'équipe.</p>
+      <div class="stGrp"><h2>Une partie de l'équipe</h2><p class="note">Coche un ou plusieurs groupes : les statistiques portent sur tous leurs athlètes réunis, comparés à la moyenne de toute l'équipe de Polynésie.</p>
        ${grpSec("Groupes",(B.groups||[]).filter(g=>g.members.length).map(g=>[g.name,g.members]))}
-       ${grpSec("Clubs",[...new Set(B.athletes.map(a=>a.club).filter(Boolean))].sort((x,y)=>x.localeCompare(y,"fr")).map(c=>[c,B.athletes.filter(a=>a.club===c).map(a=>a.name)]))}
+       ${B.club?"":grpSec("Clubs",[...new Set(B.athletes.map(a=>a.club).filter(Boolean))].sort((x,y)=>x.localeCompare(y,"fr")).map(c=>[c,B.athletes.filter(a=>a.club===c).map(a=>a.name)]))}
        ${grpSec("Catégories de poids",[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>[g.lab,g.L.map(a=>a.name)]))}
        <button type="button" class="primary" id="stGo">Voir ce groupe</button></div>
       <p class="note" style="margin-top:14px"><a href="#" id="stOut">Se déconnecter</a></p></form>`;
@@ -1209,11 +1210,11 @@ function renderH2H(){
 // ================== ESPACE ADMINISTRATEUR ==================
 const AD={key:null,salt:null,iter:GH_ITER_ADMIN,serverUpdated:"",dirty:false,pass:null,mustChange:false};
 const DRAFT_KEY="jstat-admin-draft",TOKEN_KEY="jstat-admin-token";
-function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports,groups:S.groups||null},ref:REF||null,mustChange:!!AD.mustChange,pubHash:AD.pubHash||{},staffCode:AD.staffCode||""}}
+function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports,groups:S.groups||null},ref:REF||null,mustChange:!!AD.mustChange,pubHash:AD.pubHash||{},staffCode:AD.staffCode||"",clubCodes:AD.clubCodes||{}}}
 async function adminSaveDraft(){if(!AD.key)return;AD.dirty=true;ghBadge();
   try{const st=adminState();st.basedOn=AD.serverUpdated;const box=await seal(AD.key,st);localStorage.setItem(DRAFT_KEY,JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...box}))}catch(e){toast("Brouillon non enregistré sur cet appareil")}}
 function ghBadge(){const b=$("ghPub");if(b){b.classList.toggle("primary",AD.dirty);b.textContent=AD.dirty?"Publier les modifications":"Publier"}}
-function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[],groups:d.groups||null};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{};AD.staffCode=st.staffCode||""}
+function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[],groups:d.groups||null};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{};AD.staffCode=st.staffCode||"";AD.clubCodes=st.clubCodes||{}}
 const DEFAULT_GROUPS=[["CPP 2026-2027",["Lukas Chene","Kearii Chene","Rahiti Reia","Anapa Anania","Imihere Teriiatetoofa","Jade Popoff","Natimoana Guilloux","Raimana Villard","Tuaraki Noguera","Livie Rahmoun","Hanalei Perolini"]],["Anciens du CPP",["Haukea Vitielli","Ambre Popoff","Jefferson Yersin"]]];
 const normNm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’'`]/g,"").toUpperCase().replace(/[^A-Z]/g,"");
 // clubs donnés par l'entraîneur (déc. 2026) : appliqués une seule fois, aux athlètes dont le club n'a jamais été renseigné
@@ -1227,7 +1228,8 @@ function ensureCodes(){const names=athletes();let n=0;
   for(const [club,L] of Object.entries(DEFAULT_CLUBS))for(const x of L){const a=S.athletes.find(y=>normNm(y.name)===normNm(x));if(a&&a.club===undefined){a.club=club;n++}}
   if(!S.groups){S.groups=DEFAULT_GROUPS.map(([nm,L])=>({id:uid("g"),name:nm,members:L.map(x=>{const k=normNm(x);const a=S.athletes.find(y=>normNm(y.name)===k);return a?a.name:null}).filter(Boolean)}));n++}
   // code entraîneur : ouvre l'espace athlète avec accès à tous les athlètes
-  if(!AD.staffCode){AD.staffCode=newCode();n++}while(used.has(normCode(AD.staffCode)))AD.staffCode=newCode();
+  if(!AD.staffCode){AD.staffCode=newCode();n++}while(used.has(normCode(AD.staffCode)))AD.staffCode=newCode();used.add(normCode(AD.staffCode));
+  AD.clubCodes=AD.clubCodes||{};for(const c of new Set(S.athletes.map(a=>a.club).filter(Boolean))){if(!AD.clubCodes[c]){AD.clubCodes[c]=newCode();n++}while(used.has(normCode(AD.clubCodes[c])))AD.clubCodes[c]=newCode();used.add(normCode(AD.clubCodes[c]))}
   return n}
 async function adminBoot(){
   mode="local";
@@ -1275,12 +1277,18 @@ async function buildFiles(progress,all){
     const h=await sha256hex(JSON.stringify(B));hashes[file]=h;
     if(prev[file]!==h){B.updated=updated;files[file]=JSON.stringify(await seal(key,B));changed++}
     progress&&progress(++i,names.length)}
-  {const SB={v:1,staff:true,athletes:names.map(n=>{const a=S.athletes.find(x=>x.name===n);return{name:a.name,weight:a.weight||"",club:a.club||"",code:a.code}}),groups:(S.groups||[]).map(g=>({name:g.name,members:g.members}))};
-   const {key,file}=await codeKeys(AD.staffCode);live.add(file);const h=await sha256hex(JSON.stringify(SB));hashes[file]=h;if(prev[file]!==h){files[file]=JSON.stringify(await seal(key,SB));changed++}
-   // « Toute l'équipe » : toutes les données (sans les numéros de licence ni les codes), lisibles seulement avec le code entraîneur
-   const TB={v:1,teamAll:true,athletes:S.athletes.map(a=>({name:a.name,weight:a.weight||"",lat:a.lat||"",sex:a.sex||""})),events:(S.events||[]).map(({batch,...e})=>e),techs:S.techs||[],
-     comps:S.comps.map(({batch,...c})=>c),fights:S.fights.map(({batch,...f})=>f),ref:REF||null};
-   const TK2=await codeKeys(normCode(AD.staffCode)+"EQUIPE");live.add(TK2.file);const h2=await sha256hex(JSON.stringify(TB));hashes[TK2.file]=h2;if(prev[TK2.file]!==h2){TB.updated=updated;files[TK2.file]=JSON.stringify(await seal(TK2.key,TB));changed++}}
+  // accès entraîneur : un code pour tous les athlètes, et un code par club (athlètes du club uniquement)
+  const putStaff=async(code,list,club)=>{
+    const SB={v:1,staff:true,club:club||"",athletes:list.map(a=>({name:a.name,weight:a.weight||"",club:a.club||"",code:a.code})),groups:club?[]:(S.groups||[]).map(g=>({name:g.name,members:g.members}))};
+    const {key,file}=await codeKeys(code);live.add(file);const h=await sha256hex(JSON.stringify(SB));hashes[file]=h;if(prev[file]!==h){files[file]=JSON.stringify(await seal(key,SB));changed++}
+    // « Toute l'équipe » / « Tout le club » : données des athlètes concernés (sans licence ni codes) + moyennes de toute l'équipe comme référence
+    const keep=new Set(list.map(a=>a.name)),cids=new Set(S.comps.filter(c=>keep.has(c.athlete)).map(c=>c.id)),evs=new Set(S.comps.filter(c=>cids.has(c.id)).map(c=>c.evtId));
+    const TB={v:1,teamAll:true,club:club||"",athletes:list.map(a=>({name:a.name,weight:a.weight||"",lat:a.lat||"",sex:a.sex||"",club:a.club||""})),events:(S.events||[]).filter(e=>evs.has(e.id)).map(({batch,...e})=>e),techs:S.techs||[],
+      comps:S.comps.filter(c=>cids.has(c.id)).map(({batch,...c})=>c),fights:S.fights.filter(f=>cids.has(f.compId)).map(({batch,...f})=>f),ref:REF||null,teamPre:club?team:null};
+    const TK2=await codeKeys(normCode(code)+"EQUIPE");live.add(TK2.file);const h2=await sha256hex(JSON.stringify(TB));hashes[TK2.file]=h2;if(prev[TK2.file]!==h2){TB.updated=updated;files[TK2.file]=JSON.stringify(await seal(TK2.key,TB));changed++}};
+  const allA=names.map(n=>S.athletes.find(x=>x.name===n));
+  await putStaff(AD.staffCode,allA,"");
+  for(const [club,code] of Object.entries(AD.clubCodes||{})){const L=allA.filter(a=>a.club===club);if(L.length)await putStaff(code,L,club)}
   const st=adminState();st.updated=updated;st.pubHash=hashes;
   files["data/admin.enc"]=JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...await seal(AD.key,st)});
   return{files,updated,hashes,live,changed,total:names.length};
@@ -1325,7 +1333,7 @@ function openCodes(){renderCodes();openPanel("codesPanel")}
 function renderCodes(){
   /* code nouveau (ex. code entraîneur) : gardé tout de suite, même avant publication */ if(ensureCodes())adminSaveDraft();const all=athletes().map(n=>S.athletes.find(a=>a.name===n));
   const nb=n=>S.fights.filter(f=>{const c=S.comps.find(x=>x.id===f.compId);return c&&c.athlete===n}).length;
-  $("codesList").innerHTML=(AD.dirty?`<p class="banner" style="background:var(--redS)"><b>Modifications non publiées.</b> Un code nouveau ou changé ne fonctionne qu'après un clic sur « Publier ».</p>`:"")+`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Club</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody><tr class="staffRow"><td><b>Code entraîneur</b><br><span class="note">ouvre l'espace athlète avec accès à tous les athlètes</span></td><td><span class="note">—</span></td><td></td><td><code class="code">${esc(AD.staffCode)}</code></td><td class="n">tous</td><td><button class="hb" data-scopy="1">Copier</button> <button class="hb" data-snew="1">Nouveau code</button></td></tr>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.ref?`<code>${esc(a.ref)}</code>`:'<span class="note">—</span>'}</td><td><input class="clubIn" data-club="${esc(a.id)}" value="${esc(a.club||"")}" placeholder="Club" list="clubList" style="min-width:120px"></td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table><datalist id="clubList">${[...new Set(S.athletes.map(a=>a.club).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+  $("codesList").innerHTML=(AD.dirty?`<p class="banner" style="background:var(--redS)"><b>Modifications non publiées.</b> Un code nouveau ou changé ne fonctionne qu'après un clic sur « Publier ».</p>`:"")+`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Club</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody><tr class="staffRow"><td><b>Code entraîneur</b><br><span class="note">ouvre l'espace athlète avec accès à tous les athlètes</span></td><td><span class="note">—</span></td><td></td><td><code class="code">${esc(AD.staffCode)}</code></td><td class="n">tous</td><td><button class="hb" data-scopy="1">Copier</button> <button class="hb" data-snew="1">Nouveau code</button></td></tr>${Object.entries(AD.clubCodes||{}).filter(([c])=>S.athletes.some(a=>a.club===c)).sort((x,y)=>x[0].localeCompare(y[0],"fr")).map(([c,code])=>`<tr class="staffRow club"><td><b>Entraîneur ${esc(c)}</b><br><span class="note">athlètes de ce club uniquement</span></td><td></td><td>${esc(c)}</td><td><code class="code">${esc(code)}</code></td><td class="n">${S.athletes.filter(a=>a.club===c).length} ath.</td><td><button class="hb" data-kcopy="${esc(c)}">Copier</button> <button class="hb" data-knew="${esc(c)}">Nouveau code</button></td></tr>`).join("")}${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.ref?`<code>${esc(a.ref)}</code>`:'<span class="note">—</span>'}</td><td><input class="clubIn" data-club="${esc(a.id)}" value="${esc(a.club||"")}" placeholder="Club" list="clubList" style="min-width:120px"></td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table><datalist id="clubList">${[...new Set(S.athletes.map(a=>a.club).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
   <h3 style="margin-top:18px">Groupes d'athlètes</h3><p class="note">Ils apparaissent dans l'accès entraîneur de l'espace athlète (avec les clubs et les catégories de poids). Pris en compte après « Publier ».</p>
   <div id="grpList">${(S.groups||[]).map(g=>`<details class="grpBox" data-gid="${esc(g.id)}"><summary><b>${esc(g.name)}</b> · ${g.members.length} athlète${g.members.length>1?"s":""}</summary>
     <div style="display:flex;gap:8px;margin:8px 0"><input class="grpName" value="${esc(g.name)}" aria-label="Nom du groupe"><button data-gdel="${esc(g.id)}">Supprimer</button></div>
@@ -1357,6 +1365,8 @@ function codesUI(){
     if(b.id==="grpAdd"){S.groups=S.groups||[];S.groups.push({id:uid("g"),name:"Nouveau groupe",members:[]});await adminSaveDraft();renderCodes();const L=document.querySelectorAll(".grpBox");L[L.length-1].open=true;return}
     if(b.dataset.gdel){if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}S.groups=(S.groups||[]).filter(g=>g.id!==b.dataset.gdel);await adminSaveDraft();renderCodes();return}
     if(b.dataset.scopy)return copyTxt("Code entraîneur (espace athlète) : "+AD.staffCode);
+    if(b.dataset.kcopy)return copyTxt("Code entraîneur "+b.dataset.kcopy+" (espace athlète) : "+AD.clubCodes[b.dataset.kcopy]);
+    if(b.dataset.knew){if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}AD.clubCodes[b.dataset.knew]=newCode();ensureCodes();await adminSaveDraft();renderCodes();toast("Nouveau code club : l'ancien ne marchera plus après publication");return}
     if(b.dataset.snew){if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}AD.staffCode=newCode();ensureCodes();await adminSaveDraft();renderCodes();toast("Nouveau code entraîneur : l'ancien ne marchera plus après publication");return}
     const a=S.athletes.find(x=>x.id===(b.dataset.ccopy||b.dataset.cnew));if(!a)return;
     if(b.dataset.ccopy)return copyTxt(a.name+" : "+a.code);
