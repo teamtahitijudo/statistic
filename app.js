@@ -103,17 +103,34 @@ const evtName=id=>{const e=evtOf(id);if(e)return e.name;const c=compOf(id);retur
 const events=()=>(S.events||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||(b.ord||0)-(a.ord||0));
 const compDur=id=>+((compOf(id)||{}).dur)||4;
 const durOf=f=>+f.dur||compDur(f.compId);
-function scoped(f2){const cs=comps().filter(c=>(!f2.ath||c.athlete===f2.ath)&&(!f2.cat||c.cat===f2.cat)&&(!f2.comp||cEvt(c)===f2.comp));const ids=new Set(cs.map(c=>c.id));return{cs,fights:S.fights.filter(f=>ids.has(f.compId)).map(f=>Object.assign({},f,{dur:durOf(f)})).sort((a,b)=>(a.ord||0)-(b.ord||0))}}
+function scoped(f2){const cs=comps().filter(c=>(!f2.ath||c.athlete===f2.ath)&&(!f2.grp||f2.grp.includes(c.athlete))&&(!f2.cat||c.cat===f2.cat)&&(!f2.comp||cEvt(c)===f2.comp));const ids=new Set(cs.map(c=>c.id));return{cs,fights:S.fights.filter(f=>ids.has(f.compId)).map(f=>Object.assign({},f,{dur:durOf(f)})).sort((a,b)=>(a.ord||0)-(b.ord||0))}}
 const DURS={3:"3 min",4:"4 min"};
 
+// menu « Toute l'équipe / groupes / athlètes » de l'espace entraîneur
+let GRP_OPTS={};
+function grpMenu(ath){
+  GRP_OPTS={};const A=ath.map(n=>S.athletes.find(a=>a.name===n)||{name:n});const opt=(key,label,names)=>{GRP_OPTS[key]={label,names};return`<option value="${esc(key)}" ${F.grpKey===key?"selected":""}>${esc(label)} (${names.length})</option>`};
+  const wk=w=>{const m=String(w||"").replace(/\s/g,"").match(/^([+-])(\d+)/);if(!m)return[3,9999,""];const v=m[1]+m[2],num=+m[2]+(m[1]==="+"?1000:0);
+    const Fm=["-40","-44","-48","-52","-57","-63","-70","-78","+70","+78"],Mm=["-46","-50","-55","-60","-66","-73","-81","-90","-100","+90","+100"];return[Fm.includes(v)&&!Mm.includes(v)?1:2,num,v]};
+  const W=new Map();for(const a of A){const k=wk(a.weight),key=k[0]*100000+k[1],lab=k[0]===3?"Sans catégorie de poids":`${k[0]===1?"Féminines":"Masculins"} · ${k[2]} kg`;if(!W.has(key))W.set(key,{lab,L:[]});W.get(key).L.push(a.name)}
+  const Wl=[...W.entries()].sort((x,y)=>x[0]-y[0]);
+  const grps=(S.groups||[]).filter(g=>g.members.some(m=>ath.includes(m)));
+  const clubs=[...new Set(A.map(a=>a.club).filter(Boolean))].sort((x,y)=>x.localeCompare(y,"fr"));
+  const none=!F.ath&&!F.grpKey?"selected":"";
+  return`<optgroup label="Groupes"><option value="" ${none}>Toute l'équipe</option>${grps.map(g=>opt("g:grp:"+g.id,g.name,g.members.filter(m=>ath.includes(m)))).join("")}</optgroup>
+   ${clubs.length?`<optgroup label="Groupes · Clubs">${clubs.map(c=>opt("g:club:"+c,"Club "+c,A.filter(a=>a.club===c).map(a=>a.name))).join("")}</optgroup>`:""}
+   <optgroup label="Groupes · Catégories de poids">${Wl.map(([k,g])=>opt("g:w:"+k,g.lab,g.L)).join("")}</optgroup>
+   <optgroup label="Athlètes">${Wl.flatMap(([,g])=>g.L.slice().sort((x,y)=>x.localeCompare(y,"fr"))).map(n=>`<option value="${esc(n)}" ${n===F.ath?"selected":""}>${esc(n)}</option>`).join("")}</optgroup>`;
+}
 function renderFilters(){
   const ath=athletes();if(!S.comps.length&&mode==="wait")return;if(F.ath&&!ath.includes(F.ath))F.ath="";
   if(!F.ath&&ath.length===1)F.ath=ath[0];
-  $("fAth").innerHTML=(ath.length>1||!ath.length?`<option value="">${ath.length?"Toute l'équipe":"Aucun athlète"}</option>`:"")+ath.map(a=>`<option ${a===F.ath?"selected":""}>${esc(a)}</option>`).join("");
-  const cats=[...new Set(S.comps.filter(c=>!F.ath||c.athlete===F.ath).map(c=>c.cat))];
+  if(GH_MODE==="admin"&&ath.length>1){$("fAth").innerHTML=grpMenu(ath);if(F.grpKey){const g=GRP_OPTS[F.grpKey];if(g){F.grp=g.names;F.grpLbl=g.label}else{delete F.grp;delete F.grpLbl;delete F.grpKey}}}
+  else $("fAth").innerHTML=(ath.length>1||!ath.length?`<option value="">${ath.length?"Toute l'équipe":"Aucun athlète"}</option>`:"")+ath.map(a=>`<option ${a===F.ath?"selected":""}>${esc(a)}</option>`).join("");
+  const cats=[...new Set(S.comps.filter(c=>(!F.ath||c.athlete===F.ath)&&(!F.grp||F.grp.includes(c.athlete))).map(c=>c.cat))];
   if(F.cat&&!cats.includes(F.cat))F.cat="";
   $("fCat").innerHTML=`<option value="">Toutes catégories</option>`+cats.map(c=>`<option ${c===F.cat?"selected":""}>${esc(c)}</option>`).join("");
-  const cs=comps().filter(c=>(!F.ath||c.athlete===F.ath)&&(!F.cat||c.cat===F.cat));
+  const cs=comps().filter(c=>(!F.ath||c.athlete===F.ath)&&(!F.grp||F.grp.includes(c.athlete))&&(!F.cat||c.cat===F.cat));
   const ev=[];const seen=new Set();for(const c of cs){const k=cEvt(c);if(!seen.has(k)){seen.add(k);ev.push([k,cName(c)])}}
   if(F.comp&&!seen.has(F.comp))F.comp="";
   $("fComp").innerHTML=`<option value="">Toutes compétitions</option>`+ev.map(([k,n])=>`<option value="${esc(k)}" ${k===F.comp?"selected":""}>${esc(n)}</option>`).join("");
@@ -196,7 +213,7 @@ function report(){
     const fworst=fam.filter(x=>x.k!=="san").sort((a,b)=>b.p-a.p)[0];if(fworst&&fworst.p)ins.push({big:fmt(fworst.p),txt:`pts par combat encaissés en ${fworst.lbl.toLowerCase()} : la principale faille.`,tone:"b"});
     if(t(9).tot)ins.push({big:fp(t(9).win),txt:`de victoires au golden score (${t(9).tot} combats, ${fp(t(9).freq)} des combats).`,tone:t(9).win>=gv?"g":"b"});
   }
-  const scope=[F.ath||"Toute l'équipe",F.cat||"Toutes catégories",F.comp?evtName(F.comp):"Toutes compétitions"].join(" · ");
+  const scope=[F.ath||(F.grp?F.grpLbl:"")||"Toute l'équipe",F.cat||"Toutes catégories",F.comp?evtName(F.comp):"Toutes compétitions"].join(" · ");
   return{cs,fights,st,N,gv,tact,rhythm,fam,techM:tech("M"),techP:tech("P"),lat:prof(st.lat,LAT),zone:prof(st.zone,zl),comps:compRows,kpis,me,cmp,cmpT,ins,scope};
 }
 let radarMode="sys";
@@ -806,7 +823,8 @@ function renderAll(){renderPrep();if(!$("histPanel").classList.contains("hide"))
 function show(v){const VIEWS=GH_MODE==="athlete"?["stats","saisie","combats","h2h"]:["stats","saisie","combats"];view=VIEWS.includes(v)?v:"stats";["stats","saisie","combats","h2h"].forEach(x=>{if(!$("v-"+x))return;$("v-"+x).classList.toggle("hide",x!==view);$("t-"+x).classList.toggle("on",x===view)});if(view==="h2h"){renderH2H();return}
   if(view==="h2h")renderH2H();if(view==="stats")renderStats();if(view==="combats")renderCombats();if(view==="saisie"){renderCompSelect();renderBuilder();renderDraft()}}
 // ---------- events ----------
-["fAth","fCat","fComp"].forEach(id=>$(id).addEventListener("change",e=>{const k={fAth:"ath",fCat:"cat",fComp:"comp"}[id];F[k]=e.target.value;if(k==="ath"){F.cat="";F.comp="";draft.compId=""}if(k==="cat")F.comp="";try{localStorage.setItem("jstat-filters",JSON.stringify(F))}catch(x){}renderAll()}));
+["fAth","fCat","fComp"].forEach(id=>$(id).addEventListener("change",e=>{const k={fAth:"ath",fCat:"cat",fComp:"comp"}[id];F[k]=e.target.value;
+  if(k==="ath"){delete F.grp;delete F.grpLbl;if(F.ath.startsWith("g:")){const g=GRP_OPTS[F.ath];F.ath="";if(g){F.grp=g.names;F.grpLbl=g.label;F.grpKey=e.target.value}}else delete F.grpKey}if(k==="ath"){F.cat="";F.comp="";draft.compId=""}if(k==="cat")F.comp="";try{localStorage.setItem("jstat-filters",JSON.stringify(F))}catch(x){}renderAll()}));
 window.addEventListener("hashchange",()=>show(location.hash.slice(1)));
 $("sComp").addEventListener("change",e=>{const v=e.target.value;ncOpen=v==="__new";$("newComp").classList.toggle("hide",!ncOpen);if(!ncOpen){draft.compId=v;renderDraft()}});
 $("ncEvt").addEventListener("change",e=>{ncEvtTouched=true;$("ncNew").classList.toggle("hide",e.target.value!=="__new")});
@@ -1003,6 +1021,7 @@ function rythmeMain(){
     let me,T=null;
     if(ATHV()){const a=d.ath[0];if(!a)return"";me=Object.assign({nm:a.name},SELC.one(a,F2));const key=F2.ev?"e:"+F2.ev:F2.cat?"c:"+F2.cat:"";T=SEL_TEAM&&SEL_TEAM[key]||null}
     else if(F.ath){const a=d.ath.find(x=>x.name===F.ath);if(!a)return"";me=Object.assign({nm:a.name},SELC.one(a,F2));T=SELC.team(F2)}
+    else if(F.grp){T=SELC.team(F2);SELC.setData(Object.assign({},d,{ath:d.ath.filter(a=>F.grp.includes(a.name))}));const t=SELC.team(F2);SELC.setData(d);if(!t)return"";me=Object.assign({nm:F.grpLbl},t)}
     else{const t=SELC.team(F2);if(!t)return"";me=Object.assign({nm:"Équipe"},t)}
     return SELC.rythmeCard(me,T);
   }catch(e){console.error(e);return`<p class="note">Rythme indisponible.</p>`}
@@ -1085,7 +1104,9 @@ function bilTile(it){
 function bilCtx(){
   const F2={ev:F.comp?evtName(F.comp):"",cat:F.cat||""};let me=null,T=null;
   if(ATHV()){const AC=athCompare("",F2);if(!AC)return null;me=AC.A[AC.A.length-1];T=AC.hasTeam?AC.A[0]:null}
-  else{const d=selData();SELC.setData(d);const a=F.ath?d.ath.find(x=>x.name===F.ath):null;T=SELC.team(F2);if(a)me=Object.assign({nm:a.name},SELC.one(a,F2));else{me=T;T=null}}
+  else{const d=selData();SELC.setData(d);const a=F.ath?d.ath.find(x=>x.name===F.ath):null;T=SELC.team(F2);if(a)me=Object.assign({nm:a.name},SELC.one(a,F2));
+    else if(F.grp){SELC.setData(Object.assign({},d,{ath:d.ath.filter(x=>F.grp.includes(x.name))}));const t=SELC.team(F2);SELC.setData(d);if(t)me=Object.assign({nm:F.grpLbl},t);else{me=T;T=null}}
+    else{me=T;T=null}}
   return me?{me,T,F2}:null;
 }
 function bilCrit(me,T,c){const [id,,lbl,,f,dir]=c,pct=f===SELC.CRIT.find(x=>x[0]==="win")[4];let v=me.v[id],eq=T&&T.v?T.v[id]:null;
@@ -1216,7 +1237,7 @@ async function adminSaveDraft(){if(!AD.key)return;AD.dirty=true;ghBadge();
   try{const st=adminState();st.basedOn=AD.serverUpdated;const box=await seal(AD.key,st);localStorage.setItem(DRAFT_KEY,JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...box}))}catch(e){toast("Brouillon non enregistré sur cet appareil")}}
 function ghBadge(){const b=$("ghPub");if(b){b.classList.toggle("primary",AD.dirty);b.textContent=AD.dirty?"Publier les modifications":"Publier"}}
 function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[],groups:d.groups||null};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{};AD.staffCode=st.staffCode||"";AD.clubCodes=st.clubCodes||{};AD.teamSecret=st.teamSecret||""}
-const DEFAULT_GROUPS=[["CPP 2026-2027",["Lukas Chene","Kearii Chene","Rahiti Reia","Anapa Anania","Imihere Teriiatetoofa","Jade Popoff","Natimoana Guilloux","Raimana Villard","Tuaraki Noguera","Livie Rahmoun","Hanalei Perolini"]],["Anciens du CPP",["Haukea Vitielli","Ambre Popoff","Jefferson Yersin"]]];
+const DEFAULT_GROUPS=[["Titulaires JP 2027",[]],["Remplaçants JP 2027",[]],["CPP 2026-2027",["Lukas Chene","Kearii Chene","Rahiti Reia","Anapa Anania","Imihere Teriiatetoofa","Jade Popoff","Natimoana Guilloux","Raimana Villard","Tuaraki Noguera","Livie Rahmoun","Hanalei Perolini"]],["Anciens du CPP",["Haukea Vitielli","Ambre Popoff","Jefferson Yersin"]]];
 const normNm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’'`]/g,"").toUpperCase().replace(/[^A-Z]/g,"");
 // clubs donnés par l'entraîneur (déc. 2026) : appliqués une seule fois, aux athlètes dont le club n'a jamais été renseigné
 const DEFAULT_CLUBS={"TEFANA JJ":["Carla Nzossi Elecka","Poeiti Golhen","Teraimatuatini Bopp","Corentin LeGoff","Tamatoa Luciani","Tamatoa Lemaire","Toanui Lucas","Manatoa Luciani","Gaston Lafon","Jérémy Picard","Ra'iroa Holozet","Ra'imaru Holozet","Tamaterai Herve","Hivatea Bac"],
@@ -1227,6 +1248,7 @@ function ensureCodes(){const names=athletes();let n=0;
   for(const name of names){let a=(S.athletes||[]).find(x=>x.name===name);if(!a){a={id:uid("a"),name};S.athletes.push(a)}if(!a.code){a.code=newCode();n++}}
   const used=new Set();for(const a of S.athletes){while(used.has(normCode(a.code)))a.code=newCode();used.add(normCode(a.code))}
   for(const [club,L] of Object.entries(DEFAULT_CLUBS))for(const x of L){const a=S.athletes.find(y=>normNm(y.name)===normNm(x));if(a&&a.club===undefined){a.club=club;n++}}
+  if(S.groups&&!S.groups.some(g=>/JP 2027/.test(g.name))){S.groups.push({id:uid("g"),name:"Titulaires JP 2027",members:[]},{id:uid("g"),name:"Remplaçants JP 2027",members:[]});n++}
   if(!S.groups){S.groups=DEFAULT_GROUPS.map(([nm,L])=>({id:uid("g"),name:nm,members:L.map(x=>{const k=normNm(x);const a=S.athletes.find(y=>normNm(y.name)===k);return a?a.name:null}).filter(Boolean)}));n++}
   // code entraîneur : ouvre l'espace athlète avec accès à tous les athlètes
   if(!AD.staffCode){AD.staffCode=newCode();n++}while(used.has(normCode(AD.staffCode)))AD.staffCode=newCode();used.add(normCode(AD.staffCode));
