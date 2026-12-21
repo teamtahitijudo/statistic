@@ -1217,7 +1217,7 @@ function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.e
 const DEFAULT_GROUPS=[["CPP 2026-2027",["Lukas Chene","Kearii Chene","Rahiti Reia","Anapa Anania","Imihere Teriiatetoofa","Jade Popoff","Natimoana Guilloux","Raimana Villard","Tuaraki Noguera","Livie Rahmoun","Hanalei Perolini"]],["Anciens du CPP",["Haukea Vitielli","Ambre Popoff","Jefferson Yersin"]]];
 const normNm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’'`]/g,"").toUpperCase().replace(/[^A-Z]/g,"");
 // clubs donnés par l'entraîneur (déc. 2026) : appliqués une seule fois, aux athlètes dont le club n'a jamais été renseigné
-const DEFAULT_CLUBS={"TEFANA JJ":["Carla Nzossi Elecka","Poeiti Golhen","Teraimatuatini Bopp","Corentin LeGoff","Tamatoa Luciani","Tamatoa Lemaire","Toanui Lucas","Manatoa Luciani","Gaston Lafon","Jérémy Picard","Ra'iroa Holozet","Ra'imaru Holozet","Tamaterai Herve"],
+const DEFAULT_CLUBS={"TEFANA JJ":["Carla Nzossi Elecka","Poeiti Golhen","Teraimatuatini Bopp","Corentin LeGoff","Tamatoa Luciani","Tamatoa Lemaire","Toanui Lucas","Manatoa Luciani","Gaston Lafon","Jérémy Picard","Ra'iroa Holozet","Ra'imaru Holozet","Tamaterai Herve","Hivatea Bac"],
   "EJJP":["Ambre Popoff","Livie Rahmoun","Jade Popoff","Hanalei Perolini","Haukea Vitielli","Rahiti Reia","Kerian Vasapolli","Noa Gustin","Cyril Gaudemer"],
   "AS Venus":["Jefferson Yersin","Teipoteani Tevenino","Evan Jolif","Gaston Descamps"],"Punaauia JJ":["Rauhiti Vernaudon"],"Dojo Tahitien":["Imihere Teriiatetoofa","Anapa Anania","Natimoana Guilloux"],
   "EJ Shiseikan":["Lukas Chene","Kearii Chene"],"AS Manu Ura":["Raimana Villard","Tuaraki Noguera"]};
