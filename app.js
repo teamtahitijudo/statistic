@@ -199,11 +199,20 @@ function report(){
   const scope=[F.ath||"Toute l'équipe",F.cat||"Toutes catégories",F.comp?evtName(F.comp):"Toutes compétitions"].join(" · ");
   return{cs,fights,st,N,gv,tact,rhythm,fam,techM:tech("M"),techP:tech("P"),lat:prof(st.lat,LAT),zone:prof(st.zone,zl),comps:compRows,kpis,me,cmp,cmpT,ins,scope};
 }
-let radarMode="fam";
+let radarMode="sys";
+const RADAR_SYS=[["tw","Tachi waza",["avt","arr","bal","ctr"]],["nw","Ne-waza",["nw"]],["san","Sanctions",["san"]]];
+const FAM_ANG={arr:0,ctr:90,avt:180,bal:270};
+// range les techniques autour du radar : arrière en haut, contres à droite, avant en bas, balayages à gauche
+function techOrder(ax){const n=ax.length;if(n<3)return ax;const by={};ax.forEach(a=>{const f=FAM_ANG[a.f]!=null?a.f:"ctr";(by[f]=by[f]||[]).push(a)});
+  const tg=[];for(const f of ["arr","ctr","avt","bal"]){const L=by[f]||[];L.forEach((a,i)=>tg.push({a,t:FAM_ANG[f]+(i-(L.length-1)/2)*(360/n)}))}
+  tg.sort((x,y)=>((x.t%360)+360)%360-((y.t%360)+360)%360);let best=0,bs=1e9;
+  for(let r=0;r<n;r++){let sc=0;tg.forEach((x,i)=>{const pos=((i+r)%n)*360/n;let d=Math.abs(((x.t-pos)%360+540)%360-180);sc+=d*d});if(sc<bs){bs=sc;best=r}}
+  const out=new Array(n);tg.forEach((x,i)=>out[(i+best)%n]=x.a);return out}
 function radarData(R){
+  if(radarMode==="sys")return{axes:RADAR_SYS.map(([k,l,ks])=>{const fs=R.fam.filter(x=>ks.includes(x.k));return{lbl:l,m:fs.reduce((a,x)=>a+x.m,0),p:fs.reduce((a,x)=>a+x.p,0)}}),unit:"pts / combat"};
   if(radarMode==="fam")return{axes:RADAR_FAM.map(([k,l])=>{const f=R.fam.find(x=>x.k===k);return{lbl:l,m:f.m,p:f.p}}),unit:"pts / combat"};
-  const all={};for(const s of ["M","P"])for(const t of (s==="M"?R.techM:R.techP)){if(t.k==="nw"||(TK[t.k]&&(TK[t.k].f==="nw"||TK[t.k].f==="san")))continue;all[t.k]=all[t.k]||{lbl:t.lbl,m:0,p:0};all[t.k][s==="M"?"m":"p"]=t.n}
-  return{axes:Object.values(all).sort((a,b)=>(b.m+b.p)-(a.m+a.p)).slice(0,8),unit:"nombre de scores"};
+  const all={};for(const s of ["M","P"])for(const t of (s==="M"?R.techM:R.techP)){if(t.k==="nw"||(TK[t.k]&&(TK[t.k].f==="nw"||TK[t.k].f==="san")))continue;all[t.k]=all[t.k]||{lbl:t.lbl,f:TK[t.k]?TK[t.k].f:"",m:0,p:0};all[t.k][s==="M"?"m":"p"]=t.n}
+  return{axes:techOrder(Object.values(all).sort((a,b)=>(b.m+b.p)-(a.m+a.p)).slice(0,8)),unit:"nombre de scores"};
 }
 function radarSVG(axes,team){
   if(axes.length<3)return'<p class="note">Il faut au moins 3 techniques pour tracer le radar.</p>';
@@ -274,7 +283,7 @@ function renderStats(){
   const compRows=R.comps.map(c=>`<tr><td>${esc(c.name)}<br><span class="note">${esc(c.cat)} · ${c.dur} min${F.ath?"":" · "+esc(c.ath)}</span></td><td>${esc(c.place)}</td><td class="n">${c.v}/${c.n}</td><td class="n">${c.n?pill(c.win,gv):"–"}</td></tr>`).join("");
   const cmpTable=C?`<table><thead><tr><th>Indicateur</th><th class="n">${who}</th><th class="n">${esc(C.short)}</th><th class="n">Écart</th></tr></thead><tbody>${R.cmpT.map(r=>`<tr><td>${r.lbl}</td><td class="n"><b>${r.txtMe}</b></td><td class="n">${r.txtEq}</td><td class="n"><span class="dlt ${r.tone}">${r.txtD}</span></td></tr>`).join("")}</tbody></table>`
     :`<table><tbody>${R.cmpT.map(r=>`<tr><td>${r.lbl}</td><td class="n"><b>${r.txtMe}</b></td></tr>`).join("")}</tbody></table>`;
-  const rd=radarData(R),teamAx=radarMode==="fam"&&C&&C.fam?RADAR_FAM.map(([k])=>eqF(k,"m")):null;
+  const rd=radarData(R),teamAx=radarMode==="fam"&&C&&C.fam?RADAR_FAM.map(([k])=>eqF(k,"m")):radarMode==="sys"&&C&&C.fam?RADAR_SYS.map(([,,ks])=>{const v=ks.map(k=>eqF(k,"m"));return v.some(x=>x==null)?null:v.reduce((a,x)=>a+x,0)}):null;
   const choices=cmpChoices();
   const sel=`<select id="cmpSel" aria-label="Comparer à" style="width:auto"><option value="auto" ${cmpMode==="auto"?"selected":""}>Comparer : automatique</option>${choices.map(([k,v])=>`<option value="${k}" ${cmpMode===k?"selected":""}>Comparer : ${esc(v.label)}</option>`).join("")}<option value="none" ${cmpMode==="none"?"selected":""}>Sans comparaison</option></select>`;
   $("v-stats").innerHTML=`<div class="exp"><span class="note">${esc(R.scope)}</span><span style="display:flex;gap:8px;flex-wrap:wrap">${sel}${GH_MODE==="athlete"?`<span class="xmenu"><button id="xMenu" aria-haspopup="true" aria-expanded="false">Exporter ▾</button><span class="xmenuP" id="xMenuP" hidden><button id="xSyn">Exporter la synthèse statistique</button><button id="xInd">Exporter les données individualisées</button></span></span>`:`<button id="xBil" class="primary">Bilan statistique</button><button id="xXlsx">Exporter Excel</button><button id="xPdf">Exporter PDF</button>`}</span></div>${GH_MODE==="athlete"?"":BIL_WRAP()}
@@ -286,8 +295,8 @@ function renderStats(){
   <div class="card wide"><h2>À retenir</h2><p class="sub">Lecture rapide. Le taux de victoire global sert de référence : <b>${fp(gv)}</b>${C&&C.win!=null?` (${esc(C.short)} : ${fp(C.win)})`:""}.</p>
    <div class="ins">${R.ins.map(i=>`<div class="in ${i.tone}"><b>${esc(i.big)}</b><span>${esc(i.txt)}</span></div>`).join("")}</div></div>
   <div class="card"><h2>Comparaison avec le collectif</h2><p class="sub">${C?`${who} face à ${esc(C.label)}. Écart bleu : mieux que le collectif, rouge : moins bien.`:"Aucune référence d'équipe : ajoute d'autres athlètes ou renseigne la référence en bas de page."}</p>${cmpTable}</div>
-  <div class="card"><h2>Radar technique</h2><p class="sub">${radarMode==="fam"?"Tachi waza : points par combat, par famille de techniques debout.":"Tachi waza : les 8 techniques debout les plus présentes, en nombre de scores."}</p>
-   <div class="chips" id="rdMode" style="margin-bottom:6px"><button class="chip ${radarMode==="fam"?"on":""}" data-rm="fam">Familles</button><button class="chip ${radarMode==="tech"?"on":""}" data-rm="tech">Tachi waza</button></div>
+  <div class="card"><h2>Radar technique</h2><p class="sub">${radarMode==="sys"?"Système d'attaque : points par combat en tachi waza, en ne-waza et sur sanctions.":radarMode==="fam"?"Familles tachi waza : points par combat. Arrière en haut, contres à droite, avant en bas, balayages à gauche.":"Techniques tachi waza : les 8 techniques debout les plus présentes, en nombre de scores, rangées comme les familles (arrière en haut, contres à droite, avant en bas, balayages à gauche)."}</p>
+   <div class="chips" id="rdMode" style="margin-bottom:6px"><button class="chip ${radarMode==="sys"?"on":""}" data-rm="sys">Système d'attaque</button><button class="chip ${radarMode==="fam"?"on":""}" data-rm="fam">Familles tachi waza</button><button class="chip ${radarMode==="tech"?"on":""}" data-rm="tech">Techniques tachi waza</button></div>
    <div class="legend"><span>Marqués</span><span class="r">Pris</span>${teamAx&&teamAx.every(v=>v!=null)?`<span class="t">${esc(C.short)} (marqués)</span>`:""}</div>${radarSVG(rd.axes,teamAx)}</div>
   <div class="card full"><h2>Analyse tactique · compétences</h2><p class="sub">Chaque anneau = une compétence, en %. L'anneau extérieur montre l'athlète, l'anneau intérieur gris l'équipe.</p>
    ${tactVisual(R,C)}
