@@ -99,7 +99,7 @@ body.pdfMode .sx-bar.team .sx-fl,body.pdfMode .sx-hatch{background:linear-gradie
 <header><div class="wrap top"><div class="brand"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><div><small>Fédération Polynésienne de Judo</small><h1>Outil de sélection</h1></div></div><button class="hb" id="back">← Retour à l'espace entraîneur</button></div></header>
 <main>
 <p class="note" id="src">Chargement des données de l'espace entraîneur…</p>
-<div class="tabs" role="tablist"><button role="tab" class="on" data-tab="full">Analyse comparative synthétique</button><button role="tab" data-tab="custom">Analyse sur mesure</button><button type="button" id="pdfBtn" class="pdfBtn">Exporter le rapport (PDF)</button></div>
+<div class="tabs" role="tablist"><button role="tab" class="on" data-tab="full">Analyse synthétique</button><button role="tab" data-tab="custom">Analyse sur mesure</button><button type="button" id="pdfBtn" class="pdfBtn">Exporter le rapport (PDF)</button></div>
 <div id="printHead" class="printHead" hidden></div>
 <div class="grid2" id="topGrid">
  <div class="card"><h2>Athlètes à comparer</h2><p class="sub">Choisis le nombre d'athlètes, puis qui comparer.</p>
@@ -115,7 +115,7 @@ body.pdfMode .sx-bar.team .sx-fl,body.pdfMode .sx-hatch{background:linear-gradie
 </div>
 <div id="out"></div>
 </main>
-<script src="sel-core.js?v=202612202137"></script>
+<script src="sel-core.js?v=202612202142"></script>
 <script>
 const {TEAM,TEAM2,COL,TEAMC,TEAM2C}=SELC,isTeam=nm=>nm===TEAM||nm===TEAM2;
 const $=id=>document.getElementById(id),esc=SELC.esc;
@@ -130,7 +130,7 @@ function analyse(){
  const A=sel.slice(0,n).map((nm,i)=>{const team=isTeam(nm);const p=nm===TEAM?SELC.team(F):nm===TEAM2?SELC.pooled(F):SELC.one(D.ath.find(x=>x.name===nm),F);
    return p&&Object.assign({nm,team,pooledTeam:nm===TEAM2,athIdx:team?-1:k++},p)}).filter(Boolean);
  const full=tab==="full",crit=full?SYNTH:chosen,withH=full||$("h2hChk").checked;
- $("out").innerHTML=SELC.render(A,crit)+(withH?`<section class="h2hSec"><h2 class="h2hT">Affrontements directs</h2><div id="h2hOut"></div></section>`:"");
+ $("out").innerHTML=SELC.render(A,crit,full?{noBars:true}:{})+(withH?`<section class="h2hSec"><h2 class="h2hT">Affrontements directs</h2><div id="h2hOut"></div></section>`:"");
  if(withH)h2h(full);
 }
 function start(){
@@ -213,8 +213,8 @@ function h2h(full){
     $("hokB").onclick=()=>{H2H.picked=[...document.querySelectorAll("#hddPanel input[data-k]:checked")].map(i=>i.dataset.k);h2h(false)}}
 }
 let tab="full";
-// analyse synthétique : les principaux chiffres clés, les axes de travail et les principales compétences tactiques
-const SYNTH=new Set(["N","win","vsE","vsL","div","sp0","sp1","sp2","defNw","shM","shP","aJJ","aDefSol","aW3S","aBackL","aKeepL","tOpen","tKeep","tBack","tKeepL","tTieL","tGS","tSh1M","tSh1MV"]);
+// analyse synthétique : chiffres clés (radar, points forts, récapitulatif) + affrontements directs
+const SYNTH=new Set(["N","dur","win","vsE","vsL","div","sp0","sp1","sp2","defNw","shM","shP"]); // chiffres clés
 function refresh(){analyse()}
 document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b)return;tab=b.dataset.tab;
   document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-selected",String(x===b))});
@@ -229,7 +229,7 @@ $("pdfBtn").onclick=()=>{
   const prof=sel.slice(0,n).map(nm=>({nm,c:nm===TEAM?TEAMC:nm===TEAM2?TEAM2C:COL[k++%4],team:isTeam(nm)})).filter(Boolean);
   const full=tab==="full",crit=full?SYNTH.size:SELC.CRIT.filter(c=>chosen.has(c[0])).length,withH=full||$("h2hChk").checked;
   $("printHead").innerHTML=`<img src="logo.png" alt=""><div><small style="color:#b8860b;font:600 11px Inter;letter-spacing:1.4px;text-transform:uppercase">Fédération Polynésienne de Judo · Outil de sélection</small>
-    <h1>${full?"Rapport · Analyse comparative synthétique":"Rapport · Analyse sur mesure"}</h1>
+    <h1>${full?"Rapport · Analyse synthétique":"Rapport · Analyse sur mesure"}</h1>
     <div class="ph-a">${prof.map(p=>`<span><i style="background:${p.c}"></i><b>${esc(p.nm)}</b></span>`).join("")}</div>
     <div class="note" style="margin-top:4px">${esc([F.ev||"Toutes les compétitions",F.cat||"Toutes les catégories"].join(" · "))}${` · ${crit} critère${crit>1?"s":""}${withH?" + affrontements directs":""}`} · édité le ${new Date().toLocaleDateString("fr-FR")}</div></div>`;
   $("printHead").hidden=false;
@@ -264,7 +264,7 @@ async function savePdf(name){
       const r0=el.getBoundingClientRect(),sc=Math.min(2,20000/Math.max(1,r0.height));
       const cv=await html2canvas(el,{scale:sc,backgroundColor:"#ffffff",useCORS:true,logging:false});
       const pxPerMm=cv.width/(r0.width*k),wMm=r0.width*k;
-      const bps=[...new Set(leaves(el).map(l=>Math.round((l.getBoundingClientRect().bottom-r0.top)*sc)))].filter(b=>b>0).sort((a,b)=>a-b);
+      const bps=[...new Set(leaves(el).filter(l=>!/^H[1-4]$/.test(l.tagName)&&!l.classList.contains("h2hT")).map(l=>Math.round((l.getBoundingClientRect().bottom-r0.top)*sc)))].filter(b=>b>0).sort((a,b)=>a-b);
       let sy=0;
       while(sy<cv.height-2){
         let room=(M+PH-y)*pxPerMm;

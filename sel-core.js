@@ -328,7 +328,7 @@ window.SELC = (function () {
     const ry = (chosen.has("rythme") ? rythme(A) : "") + (chosen.has("natio") ? natio(A) : "");
     if (!C.length) return `<div class="selx">${opts.head || ""}<section class="sx-card">${legend(A)}</section>${ry}</div>`;
     return `<div class="selx">${opts.head || ""}<section class="sx-card"><h2>${opts.vsTeam ? "Comparaison avec la moyenne de l'équipe" : "Analyse comparative"}</h2>${legend(A)}<div class="sx-grid2" style="margin-top:10px"><div>${radars}</div><div>${side}</div></div></section>
-      <section class="sx-card"><h2>Critère par critère</h2><p class="sx-sub">${opts.vsTeam || A.filter(a => !a.team).length < 2 ? "" : "★ = meilleure valeur parmi les athlètes comparés · "}${T ? `chiffre à droite : écart avec « ${esc(T.nm)} »` : ""}.</p>${lvLeg}${bars}</section>
+      ${opts.noBars ? "" : `<section class="sx-card"><h2>Critère par critère</h2><p class="sx-sub">${opts.vsTeam || A.filter(a => !a.team).length < 2 ? "" : "★ = meilleure valeur parmi les athlètes comparés · "}${T ? `chiffre à droite : écart avec « ${esc(T.nm)} »` : ""}.</p>${lvLeg}${bars}</section>`}
       ${ry}${opts.noTable ? "" : `<section class="sx-card sx-recap"><h2>Récapitulatif chiffré</h2>${tab}</section>`}</div>`;
   }
 
