@@ -879,7 +879,7 @@ const fetchJSON=async u=>{const r=await fetch(u+"?t="+Date.now(),{cache:"no-stor
 function ghLogin({title,sub,label,type,btn,onSubmit,extra}){
   const box=document.createElement("div");box.id="ghLogin";box.className="ghlogin";
   box.innerHTML=`<form class="card" autocomplete="off"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><h1>${esc(title)}</h1><p class="sub">${sub}</p>
-    <label for="ghIn">${esc(label)}</label><input id="ghIn" type="${type}" ${type==="text"?'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH"':""} required>
+    <label for="ghIn">${esc(label)}</label><div class="pwRow"><input id="ghIn" type="${type}" ${type==="text"?'autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH"':'autocomplete="current-password"'} required>${type==="password"?`<button type="button" class="pwEye" onclick="const i=document.getElementById('ghIn'),s=i.type==='password';i.type=s?'text':'password';this.textContent=s?'Masquer':'Afficher';this.setAttribute('aria-pressed',s)" aria-pressed="false">Afficher</button>`:""}</div>
     <p class="ghErr" id="ghErr" role="alert"></p><button class="primary" id="ghGo" type="submit">${esc(btn)}</button>${extra||""}</form>`;
   document.body.appendChild(box);document.body.classList.add("locked");setTimeout(()=>$("ghIn").focus(),50);
   box.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();const b=$("ghGo"),v=$("ghIn").value;if(!v.trim())return;
