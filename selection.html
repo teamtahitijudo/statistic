@@ -76,7 +76,11 @@ table.lst{width:100%;border-collapse:collapse;font-size:14px}table.lst th,table.
 .printHead{display:flex;gap:14px;align-items:center;border-bottom:3px solid var(--gold);padding-bottom:10px;margin-bottom:14px}
 .printHead img{width:58px;height:58px;border-radius:50%}.printHead h1{font-size:26px;color:var(--ink)}.printHead .ph-a{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;font-size:13px}
 .printHead .ph-a span{display:flex;align-items:center;gap:5px}.printHead .ph-a i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.printHead[hidden]{display:none!important}
 body.pdfMode main{max-width:900px!important}
+.h2hChk{display:flex;color:var(--ink);font-size:14px;gap:10px;align-items:flex-start;margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.h2hChk input{margin-top:3px;width:18px;height:18px}.h2hChk small{display:block;color:var(--mut);font-size:12.5px}
+.h2hT{font:700 26px "Barlow Condensed",sans-serif;margin:22px 0 10px;padding:8px 14px;background:#0b2a45;color:#fff;border-radius:10px}
+.h2hSec .card{margin-bottom:14px}
 body.pdfMode .hdd,body.pdfMode .sx-dd,body.pdfMode #src{display:none!important}
 body.pdfMode .sx-bar.team .sx-fl,body.pdfMode .sx-hatch{background:linear-gradient(45deg,#33506b 25%,#9aa7b4 25%,#9aa7b4 50%,#33506b 50%,#33506b 75%,#9aa7b4 75%)!important;background-size:10px 10px!important}
 @media print{
@@ -95,7 +99,7 @@ body.pdfMode .sx-bar.team .sx-fl,body.pdfMode .sx-hatch{background:linear-gradie
 <header><div class="wrap top"><div class="brand"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><div><small>Fédération Polynésienne de Judo</small><h1>Outil de sélection</h1></div></div><button class="hb" id="back">← Retour à l'espace entraîneur</button></div></header>
 <main>
 <p class="note" id="src">Chargement des données de l'espace entraîneur…</p>
-<div class="tabs" role="tablist"><button role="tab" class="on" data-tab="crit">Critères de comparaison</button><button role="tab" data-tab="h2h">Affrontements directs</button><button type="button" id="pdfBtn" class="pdfBtn">Exporter le rapport (PDF)</button></div>
+<div class="tabs" role="tablist"><button role="tab" class="on" data-tab="full">Analyse comparative synthétique</button><button role="tab" data-tab="custom">Analyse sur mesure</button><button type="button" id="pdfBtn" class="pdfBtn">Exporter le rapport (PDF)</button></div>
 <div id="printHead" class="printHead" hidden></div>
 <div class="grid2" id="topGrid">
  <div class="card"><h2>Athlètes à comparer</h2><p class="sub">Choisis le nombre d'athlètes, puis qui comparer.</p>
@@ -105,13 +109,13 @@ body.pdfMode .sx-bar.team .sx-fl,body.pdfMode .sx-hatch{background:linear-gradie
  </div>
  <div class="card" id="critCard"><h2>Critères de comparaison</h2><p class="sub">Coche les critères dans le menu, rangés par catégorie.</p>
   <div id="crit"></div>
+  <label class="h2hChk"><input type="checkbox" id="h2hChk" checked> <span><b>Affrontements directs</b><small>face-à-face, détail des combats et adversaires communs</small></span></label>
   <button class="go" id="go">Lancer l'analyse comparative</button>
  </div>
 </div>
 <div id="out"></div>
-<div id="out2" hidden></div>
 </main>
-<script src="sel-core.js?v=202612202105"></script>
+<script src="sel-core.js?v=202612202137"></script>
 <script>
 const {TEAM,TEAM2,COL,TEAMC,TEAM2C}=SELC,isTeam=nm=>nm===TEAM||nm===TEAM2;
 const $=id=>document.getElementById(id),esc=SELC.esc;
@@ -125,7 +129,9 @@ function analyse(){
  const F={ev:$("fEv").value,cat:$("fCat").value};let k=0;
  const A=sel.slice(0,n).map((nm,i)=>{const team=isTeam(nm);const p=nm===TEAM?SELC.team(F):nm===TEAM2?SELC.pooled(F):SELC.one(D.ath.find(x=>x.name===nm),F);
    return p&&Object.assign({nm,team,pooledTeam:nm===TEAM2,athIdx:team?-1:k++},p)}).filter(Boolean);
- $("out").innerHTML=SELC.render(A,chosen);
+ const full=tab==="full",crit=full?SYNTH:chosen,withH=full||$("h2hChk").checked;
+ $("out").innerHTML=SELC.render(A,crit)+(withH?`<section class="h2hSec"><h2 class="h2hT">Affrontements directs</h2><div id="h2hOut"></div></section>`:"");
+ if(withH)h2h(full);
 }
 function start(){
  const evs=[...new Set(D.ath.flatMap(a=>a.comps.map(c=>c.ev)))],cats=[...new Set(D.ath.flatMap(a=>a.comps.map(c=>c.cat)))];
@@ -136,6 +142,7 @@ function start(){
  $("fEv").onchange=$("fCat").onchange=()=>{H2H.picked=null;refresh()};
  const m=SELC.menu($("crit"),chosen);
  $("go").onclick=()=>{m.close();analyse();$("out").scrollIntoView({behavior:"smooth"})};
+ $("h2hChk").onchange=()=>{};$("critCard").hidden=true;$("topGrid").classList.add("solo");
  renderSel();analyse();
 }
 
@@ -169,13 +176,13 @@ function fightSum(f){
   return"au tableau : "+sc(cnt.M)+" contre "+sc(cnt.P)+((f.ev||[]).some(e=>e.gs)?" (GS)":"")}
 function h2hFights(a,F){const ids=new Set(a.comps.filter(c=>(!F.ev||c.ev===F.ev)&&(!F.cat||c.cat===F.cat)).map(c=>c.id)),cm=Object.fromEntries(a.comps.map(c=>[c.id,c]));
   return a.fights.filter(f=>ids.has(f.c)).map(f=>({...f,evn:cm[f.c].ev,cat:cm[f.c].cat}))}
-function h2h(){
+function h2h(full){
   if(!OPP)oppIndex();
   const F={ev:$("fEv").value,cat:$("fCat").value};
   const G=[...new Set(sel.slice(0,n).filter(nm=>!isTeam(nm)))].filter(nm=>D.ath.some(a=>a.name===nm)),COLG=Object.fromEntries(G.map((g,i)=>[g,COL[i%4]]));
   const FA=Object.fromEntries(G.map(g=>[g,h2hFights(D.ath.find(a=>a.name===g),F)]));
   const note=sel.slice(0,n).some(isTeam)?`<p class="note">« Toute l'équipe » n'est pas utilisée dans cet onglet : seuls les athlètes choisis sont comparés.</p>`:"";
-  if(G.length<2){$("out2").innerHTML=`<div class="card">${note}<p>Choisis au moins 2 athlètes.</p></div>`;return}
+  if(G.length<2){$("h2hOut").innerHTML=`<div class="card">${note}<p>Choisis au moins 2 athlètes pour les affrontements directs.</p></div>`;return}
   // 1. face-à-face (un combat noté des deux côtés ne compte qu'une fois)
   const direct=(A,B)=>{const fa=FA[A].filter(f=>f._k==="PYF:"+B).map(f=>({...f}));const used=new Set();
     for(const f of FA[B].filter(f=>f._k==="PYF:"+A)){const m=fa.findIndex((x,i)=>!used.has(i)&&x.evn===f.evn&&x.res!==f.res);if(m>=0){used.add(m);continue}fa.push({...f,res:f.res==="V"?"D":"V",sum:"vu par "+B+" : "+fightSum(f),seen:B})}
@@ -190,41 +197,43 @@ function h2h(){
   const met={};G.forEach(a=>FA[a].forEach(f=>{if(f._k.startsWith("PYF:")&&G.includes(f._k.slice(4)))return;((met[f._k]=met[f._k]||{})[a]=met[f._k][a]||[]).push(f)}));
   const commons=Object.entries(met).filter(([k,v])=>Object.keys(v).length>=2).sort((a,b)=>Object.keys(b[1]).length-Object.keys(a[1]).length||Object.values(b[1]).flat().length-Object.values(a[1]).flat().length||OPP[a[0]].localeCompare(OPP[b[0]]));
   if(!H2H.picked||!H2H.picked.every(k=>met[k]&&Object.keys(met[k]).length>=2))H2H.picked=commons.slice(0,6).map(c=>c[0]);
-  const P=H2H.picked;
+  const P=full?commons.slice(0,10).map(c=>c[0]):H2H.picked;
   const opts=commons.map(([k,v])=>`<label class="hopt" data-txt="${esc(OPP[k].toLowerCase())}"><input type="checkbox" data-k="${esc(k)}" ${P.includes(k)?"checked":""}><span>${esc(OPP[k])}</span><small>rencontré par ${Object.keys(v).length} · ${Object.values(v).flat().length} combats</small></label>`).join("");
   const rows=P.map(k=>`<tr><td><b>${esc(OPP[k])}</b></td>${G.map(a=>{const L=met[k][a]||[];return L.length?`<td class="c"><span class="pill">${L.map(f=>`<span class="res ${f.res}" title="${esc(f.evn+(f.round?" · "+f.round:"")+" · "+fightSum(f))}">${f.res}</span>`).join("")}</span></td>`:`<td class="none">—</td>`}).join("")}</tr>`).join("");
   const bars=G.map(a=>{const L=P.flatMap(k=>met[k][a]||[]),v=L.filter(f=>f.res==="V").length,d=L.length-v,o=P.filter(k=>met[k][a]).length;
     return`<div class="sb"><div><span class="dotc" style="--c:${COLG[a]}"></span><b>${esc(a)}</b><br><span class="note">${o} adversaire${o>1?"s":""} sur ${P.length} rencontré${o>1?"s":""}</span></div><div class="sbT">${L.length?`<i style="width:${100*v/L.length}%;background:#13834a"></i><i style="width:${100*d/L.length}%;background:var(--red)"></i>`:""}</div><div><b>${L.length?Math.round(100*v/L.length)+" %":"—"}</b> <span class="note">${v} V – ${d} D</span></div></div>`}).join("");
-  $("out2").innerHTML=`<div class="card"><h2>Face-à-face</h2><p class="sub">Combats entre les athlètes choisis${F.ev||F.cat?" (filtre : "+esc([F.ev,F.cat].filter(Boolean).join(" · "))+")":""}.</p>${note}${mx}<h3 style="margin:14px 0 6px">Détail des affrontements directs</h3>${lst}</div>
-  <div class="card"><h2>Adversaires communs</h2><p class="sub">${commons.length} adversaire${commons.length>1?"s":""} rencontré${commons.length>1?"s":""} par au moins 2 des athlètes choisis. Choisis ceux à comparer.</p>
-   ${commons.length?`<div class="hdd" id="hdd"><button class="hddBtn" id="hddBtn" aria-expanded="false"><span>${P.length} adversaire${P.length>1?"s":""} choisi${P.length>1?"s":""}</span><span aria-hidden="true">▾</span></button><div class="hddPanel" id="hddPanel" hidden><input type="search" id="hq" placeholder="Rechercher un adversaire…" style="margin-bottom:6px">${opts}<div class="hok"><button id="hokB">Valider la sélection</button></div></div></div>
+  $("h2hOut").innerHTML=`<div class="card"><h2>Face-à-face</h2><p class="sub">Combats entre les athlètes choisis${F.ev||F.cat?" (filtre : "+esc([F.ev,F.cat].filter(Boolean).join(" · "))+")":""}.</p>${note}${mx}<h3 style="margin:14px 0 6px">Détail des affrontements directs</h3>${lst}</div>
+  <div class="card"><h2>Adversaires communs</h2><p class="sub">${commons.length} adversaire${commons.length>1?"s":""} rencontré${commons.length>1?"s":""} par au moins 2 des athlètes choisis. ${full?`Les ${Math.min(10,commons.length)} plus fréquents sont présentés (choix libre dans l'analyse sur mesure).`:"Choisis ceux à comparer."}</p>
+   ${commons.length?`${full?"":`<div class="hdd" id="hdd"><button class="hddBtn" id="hddBtn" aria-expanded="false"><span>${P.length} adversaire${P.length>1?"s":""} choisi${P.length>1?"s":""}</span><span aria-hidden="true">▾</span></button><div class="hddPanel" id="hddPanel" hidden><input type="search" id="hq" placeholder="Rechercher un adversaire…" style="margin-bottom:6px">${opts}<div class="hok"><button id="hokB">Valider la sélection</button></div></div></div>`}
    <div class="hchips">${P.map(k=>`<span class="hchip">${esc(OPP[k])}</span>`).join("")}</div>
    <div class="grid2" style="margin-top:14px"><div><h3>Bilan contre ces adversaires</h3><div class="sumBars">${bars}</div><p class="note"><span class="dotc" style="--c:#13834a"></span>victoires <span class="dotc" style="--c:var(--red);margin-left:10px"></span>défaites</p></div>
    <div><h3>Résultats adversaire par adversaire</h3><table class="co"><thead><tr><th style="text-align:left">Adversaire</th>${G.map(a=>`<th style="color:${COLG[a]}">${esc(a)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table><p class="note">Survole un V ou un D pour voir la compétition et comment le combat s'est terminé.</p></div></div>`:`<p class="note">Aucun adversaire commun${F.ev||F.cat?" pour ce filtre":""}.</p>`}</div>`;
-  if(commons.length){$("hddBtn").onclick=()=>{const p=$("hddPanel");p.hidden=!p.hidden;$("hddBtn").setAttribute("aria-expanded",String(!p.hidden))};
+  if(commons.length&&!full){$("hddBtn").onclick=()=>{const p=$("hddPanel");p.hidden=!p.hidden;$("hddBtn").setAttribute("aria-expanded",String(!p.hidden))};
     $("hq").oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("#hddPanel .hopt").forEach(o=>o.style.display=o.dataset.txt.includes(q)?"":"none")};
-    $("hokB").onclick=()=>{H2H.picked=[...document.querySelectorAll("#hddPanel input[data-k]:checked")].map(i=>i.dataset.k);h2h()}}
+    $("hokB").onclick=()=>{H2H.picked=[...document.querySelectorAll("#hddPanel input[data-k]:checked")].map(i=>i.dataset.k);h2h(false)}}
 }
-let tab="crit";
-function refresh(){if(tab==="h2h")h2h();else analyse()}
+let tab="full";
+// analyse synthétique : les principaux chiffres clés, les axes de travail et les principales compétences tactiques
+const SYNTH=new Set(["N","win","vsE","vsL","div","sp0","sp1","sp2","defNw","shM","shP","aJJ","aDefSol","aW3S","aBackL","aKeepL","tOpen","tKeep","tBack","tKeepL","tTieL","tGS","tSh1M","tSh1MV"]);
+function refresh(){analyse()}
 document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b)return;tab=b.dataset.tab;
   document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-selected",String(x===b))});
-  $("critCard").hidden=tab!=="crit";$("topGrid").classList.toggle("solo",tab!=="crit");$("out").hidden=tab!=="crit";$("out2").hidden=tab!=="h2h";refresh()};
+  $("critCard").hidden=tab!=="custom";$("topGrid").classList.toggle("solo",tab!=="custom");refresh()};
 document.addEventListener("click",e=>{const p=$("hddPanel");if(p&&!p.hidden&&!e.target.closest("#hdd"))p.hidden=true});
 
 // ---------- export du rapport en PDF (impression du navigateur) ----------
 $("pdfBtn").onclick=()=>{
   if(!D)return;
-  if(tab==="h2h"){if(!$("out2").innerHTML.trim())h2h()}else{if(!$("out").innerHTML.trim())analyse()}
+  if(!$("out").innerHTML.trim())analyse();
   const F={ev:$("fEv").value,cat:$("fCat").value};let k=0;
-  const prof=sel.slice(0,n).map(nm=>({nm,c:nm===TEAM?TEAMC:nm===TEAM2?TEAM2C:COL[k++%4],team:isTeam(nm)})).filter(p=>tab!=="h2h"||!p.team);
-  const crit=SELC.CRIT.filter(c=>chosen.has(c[0])).length;
+  const prof=sel.slice(0,n).map(nm=>({nm,c:nm===TEAM?TEAMC:nm===TEAM2?TEAM2C:COL[k++%4],team:isTeam(nm)})).filter(Boolean);
+  const full=tab==="full",crit=full?SYNTH.size:SELC.CRIT.filter(c=>chosen.has(c[0])).length,withH=full||$("h2hChk").checked;
   $("printHead").innerHTML=`<img src="logo.png" alt=""><div><small style="color:#b8860b;font:600 11px Inter;letter-spacing:1.4px;text-transform:uppercase">Fédération Polynésienne de Judo · Outil de sélection</small>
-    <h1>${tab==="h2h"?"Rapport · Affrontements directs":"Rapport · Critères de comparaison"}</h1>
+    <h1>${full?"Rapport · Analyse comparative synthétique":"Rapport · Analyse sur mesure"}</h1>
     <div class="ph-a">${prof.map(p=>`<span><i style="background:${p.c}"></i><b>${esc(p.nm)}</b></span>`).join("")}</div>
-    <div class="note" style="margin-top:4px">${esc([F.ev||"Toutes les compétitions",F.cat||"Toutes les catégories"].join(" · "))}${tab==="h2h"?"":` · ${crit} critère${crit>1?"s":""}`} · édité le ${new Date().toLocaleDateString("fr-FR")}</div></div>`;
+    <div class="note" style="margin-top:4px">${esc([F.ev||"Toutes les compétitions",F.cat||"Toutes les catégories"].join(" · "))}${` · ${crit} critère${crit>1?"s":""}${withH?" + affrontements directs":""}`} · édité le ${new Date().toLocaleDateString("fr-FR")}</div></div>`;
   $("printHead").hidden=false;
-  const name=(tab==="h2h"?"Affrontements directs":"Rapport de sélection")+" - "+prof.filter(p=>!p.team).map(p=>p.nm).join(", ");
+  const name=(full?"Synthèse de sélection":"Analyse sur mesure")+" - "+prof.filter(p=>!p.team).map(p=>p.nm).join(", ");
   savePdf(name).catch(err=>{console.error(err);alert("Le PDF n'a pas pu être créé ("+(err&&err.message||err)+"). La fenêtre d'impression va s'ouvrir à la place.");const old=document.title;document.title=name;window.print();document.title=old}).finally(()=>{$("printHead").hidden=true});
 };
 // ---------- menu des athlètes regroupé par catégorie de poids (féminines puis masculins, du plus léger au plus lourd) ----------
@@ -243,19 +252,31 @@ async function savePdf(name){
     await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
     await loadJs("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
     document.body.classList.add("pdfMode");await new Promise(r=>setTimeout(r,120));
-    const root=tab==="h2h"?$("out2"):$("out"),W=root.getBoundingClientRect().width;
-    const pdf=new jspdf.jsPDF({unit:"mm",format:"a4"}),M=10,PW=210-2*M,PH=297-2*M,k=PW/W,maxPx=PH/k;
-    const pick=el=>{const h=el.getBoundingClientRect().height;if(h<=maxPx||!el.children.length)return h>2?[el]:[];
-      const kids=[...el.children].filter(c=>getComputedStyle(c).display!=="none");return kids.length?kids.flatMap(pick):[el]};
-    const blocks=[$("printHead"),...[...root.children].flatMap(pick)];
-    let y=M;
-    for(const el of blocks){
-      const cv=await html2canvas(el,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false});
-      const wMm=el.getBoundingClientRect().width*k,hMm=cv.height/cv.width*wMm;
-      if(hMm<=PH){if(y+hMm>M+PH){pdf.addPage();y=M}pdf.addImage(cv.toDataURL("image/jpeg",.92),"JPEG",M,y,wMm,hMm);y+=hMm+3;continue}
-      // bloc plus haut qu'une page : découpe en tranches
-      const slicePx=Math.floor(PH/wMm*cv.width);for(let sy=0;sy<cv.height;sy+=slicePx){const c2=document.createElement("canvas");c2.width=cv.width;c2.height=Math.min(slicePx,cv.height-sy);c2.getContext("2d").drawImage(cv,0,sy,cv.width,c2.height,0,0,cv.width,c2.height);
-        if(y>M){pdf.addPage();y=M}const h2=c2.height/c2.width*wMm;pdf.addImage(c2.toDataURL("image/jpeg",.92),"JPEG",M,y,wMm,h2);y+=h2+3}
+    const root=$("out"),W=root.getBoundingClientRect().width;
+    const pdf=new jspdf.jsPDF({unit:"mm",format:"a4",compress:true}),M=10,PW=210-2*M,PH=297-2*M,k=PW/W,maxPx=PH/k;
+    const leaves=el=>{const h=el.getBoundingClientRect().height;if(h<=maxPx||!el.children.length)return h>2?[el]:[];
+      const kids=[...el.children].filter(c=>getComputedStyle(c).display!=="none");return kids.length?kids.flatMap(leaves):[el]};
+    // gros blocs rendus une seule fois chacun (rapide), puis découpés en pages entre deux sous-blocs
+    const tops=[];const addTop=el=>{if(el.getBoundingClientRect().height>maxPx*3&&el.children.length)[...el.children].filter(c=>getComputedStyle(c).display!=="none").forEach(addTop);else if(el.getBoundingClientRect().height>2)tops.push(el)};
+    addTop($("printHead"));[...root.children].forEach(addTop);
+    let y=M,first=true;
+    for(const el of tops){
+      const r0=el.getBoundingClientRect(),sc=Math.min(2,20000/Math.max(1,r0.height));
+      const cv=await html2canvas(el,{scale:sc,backgroundColor:"#ffffff",useCORS:true,logging:false});
+      const pxPerMm=cv.width/(r0.width*k),wMm=r0.width*k;
+      const bps=[...new Set(leaves(el).map(l=>Math.round((l.getBoundingClientRect().bottom-r0.top)*sc)))].filter(b=>b>0).sort((a,b)=>a-b);
+      let sy=0;
+      while(sy<cv.height-2){
+        let room=(M+PH-y)*pxPerMm;
+        const rest=cv.height-sy;
+        let cut;
+        if(rest<=room)cut=cv.height;
+        else{const ok=bps.filter(b=>b>sy+20&&b-sy<=room);cut=ok.length?ok[ok.length-1]:null;
+          if(cut==null){if(y>M+1){pdf.addPage();y=M;continue}cut=sy+Math.floor(room)}}
+        const c2=document.createElement("canvas");c2.width=cv.width;c2.height=cut-sy;c2.getContext("2d").drawImage(cv,0,sy,cv.width,c2.height,0,0,cv.width,c2.height);
+        const hMm=c2.height/pxPerMm;pdf.addImage(c2.toDataURL("image/jpeg",.9),"JPEG",M,y,wMm,hMm);y+=hMm;sy=cut;
+        if(sy<cv.height-2){pdf.addPage();y=M}else y+=3;
+      }
     }
     const n=pdf.getNumberOfPages();for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(120);pdf.text(`Fédération Polynésienne de Judo · ${i} / ${n}`,105,292,{align:"center"})}
     pdf.save(name.replace(/[\\/:*?"<>|]+/g," ").slice(0,120)+".pdf");
