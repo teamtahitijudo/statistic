@@ -1216,9 +1216,15 @@ function ghBadge(){const b=$("ghPub");if(b){b.classList.toggle("primary",AD.dirt
 function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[],groups:d.groups||null};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{};AD.staffCode=st.staffCode||""}
 const DEFAULT_GROUPS=[["CPP 2026-2027",["Lukas Chene","Kearii Chene","Rahiti Reia","Anapa Anania","Imihere Teriiatetoofa","Jade Popoff","Natimoana Guilloux","Raimana Villard","Tuaraki Noguera","Livie Rahmoun","Hanalei Perolini"]],["Anciens du CPP",["Haukea Vitielli","Ambre Popoff","Jefferson Yersin"]]];
 const normNm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’'`]/g,"").toUpperCase().replace(/[^A-Z]/g,"");
+// clubs donnés par l'entraîneur (déc. 2026) : appliqués une seule fois, aux athlètes dont le club n'a jamais été renseigné
+const DEFAULT_CLUBS={"TEFANA JJ":["Carla Nzossi Elecka","Poeiti Golhen","Teraimatuatini Bopp","Corentin LeGoff","Tamatoa Luciani","Tamatoa Lemaire","Toanui Lucas","Manatoa Luciani","Gaston Lafon","Jérémy Picard","Ra'iroa Holozet","Ra'imaru Holozet"],
+  "EJJP":["Ambre Popoff","Livie Rahmoun","Jade Popoff","Hanalei Perolini","Haukea Vitielli","Rahiti Reia","Kerian Vasapolli","Noa Gustin","Cyril Gaudemer"],
+  "AS Venus":["Jefferson Yersin","Teipoteani Tevenino","Evan Jolif"],"Dojo Tahitien":["Imihere Teriiatetoofa","Anapa Anania","Natimoana Guilloux"],
+  "EJ Shiseikan":["Lukas Chene","Kearii Chene"],"AS Manu Ura":["Raimana Villard","Tuaraki Noguera"]};
 function ensureCodes(){const names=athletes();let n=0;
   for(const name of names){let a=(S.athletes||[]).find(x=>x.name===name);if(!a){a={id:uid("a"),name};S.athletes.push(a)}if(!a.code){a.code=newCode();n++}}
   const used=new Set();for(const a of S.athletes){while(used.has(normCode(a.code)))a.code=newCode();used.add(normCode(a.code))}
+  for(const [club,L] of Object.entries(DEFAULT_CLUBS))for(const x of L){const a=S.athletes.find(y=>normNm(y.name)===normNm(x));if(a&&a.club===undefined){a.club=club;n++}}
   if(!S.groups){S.groups=DEFAULT_GROUPS.map(([nm,L])=>({id:uid("g"),name:nm,members:L.map(x=>{const k=normNm(x);const a=S.athletes.find(y=>normNm(y.name)===k);return a?a.name:null}).filter(Boolean)}));n++}
   // code entraîneur : ouvre l'espace athlète avec accès à tous les athlètes
   if(!AD.staffCode){AD.staffCode=newCode();n++}while(used.has(normCode(AD.staffCode)))AD.staffCode=newCode();
