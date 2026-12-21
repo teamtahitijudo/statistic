@@ -214,6 +214,39 @@ function radarData(R){
   const all={};for(const s of ["M","P"])for(const t of (s==="M"?R.techM:R.techP)){if(t.k==="nw"||(TK[t.k]&&(TK[t.k].f==="nw"||TK[t.k].f==="san")))continue;all[t.k]=all[t.k]||{lbl:t.lbl,f:TK[t.k]?TK[t.k].f:"",m:0,p:0};all[t.k][s==="M"?"m":"p"]=t.n}
   return{axes:techOrder(Object.values(all).sort((a,b)=>(b.m+b.p)-(a.m+a.p)).slice(0,8)),unit:"nombre de scores"};
 }
+let radarA="sys",radarD="sys";
+// axes d'un radar offensif (side "m") ou défensif (side "p") : {lbl, v (athlète), eq (équipe)}
+function sysAxes(R,C,side,mode){
+  const cf=(k)=>C&&C.fam&&C.fam[k]&&C.fam[k][side]!=null?C.fam[k][side]:null,sum=a=>a.some(x=>x==null)?null:a.reduce((x,y)=>x+y,0);
+  if(mode==="sys")return RADAR_SYS.map(([,l,ks])=>({lbl:l,v:R.fam.filter(x=>ks.includes(x.k)).reduce((a,x)=>a+x[side],0),eq:C?sum(ks.map(cf)):null}));
+  if(mode==="fam")return RADAR_FAM.map(([k,l])=>({lbl:l,v:R.fam.find(x=>x.k===k)[side],eq:cf(k)}));
+  const L=(side==="m"?R.techM:R.techP).filter(t=>t.k!=="nw"&&TK[t.k]&&!["nw","san","aut"].includes(TK[t.k].f)),tq=C?(side==="m"?C.tech:C.techP)||{}:{};
+  return techOrder(L.slice().sort((a,b)=>b.ppc-a.ppc).slice(0,8).map(t=>({lbl:t.lbl,f:TK[t.k].f,v:t.ppc,eq:tq[t.k]!=null?tq[t.k]:(C?0:null)})));
+}
+function radarOne(axes,col){
+  if(axes.length<3)return'<p class="note">Il faut au moins 3 techniques pour tracer le radar.</p>';
+  const cx=200,cy=175,Rr=105,n=axes.length,hasEq=axes.every(a=>a.eq!=null),max=Math.max(...axes.map(a=>Math.max(a.v||0,hasEq?a.eq:0)),0.01);
+  const pt=(i,v)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*Rr*v,cy+Math.sin(a)*Rr*v]};
+  let g="";for(const r of [.25,.5,.75,1])g+=`<polygon points="${axes.map((a,i)=>pt(i,r).join(",")).join(" ")}" fill="none" stroke="var(--line)"/>`;
+  axes.forEach((a,i)=>{const [x,y]=pt(i,1);g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/>`;
+    const [lx,ly]=pt(i,1.2),anc=Math.abs(lx-cx)<8?"middle":lx>cx?"start":"end",up=ly<cy-20?-14:0;
+    g+=`<text x="${lx.toFixed(1)}" y="${(ly+up).toFixed(1)}" text-anchor="${anc}" font-size="15" font-weight="600" fill="var(--ink)">${esc(a.lbl.length>18?a.lbl.slice(0,17)+"…":a.lbl)}</text><text x="${lx.toFixed(1)}" y="${(ly+up+17).toFixed(1)}" text-anchor="${anc}" font-size="14" fill="var(--mut)"><tspan font-weight="700" fill="${col}">${fmt(a.v||0,2)}</tspan>${hasEq?` · éq. ${fmt(a.eq,2)}`:""}</text>`});
+  const poly=f=>axes.map((a,i)=>pt(i,f(a)/max).map(x=>x.toFixed(1)).join(",")).join(" ");
+  return`<svg viewBox="-100 -12 600 375" class="radar" role="img" aria-label="Radar">${g}
+  ${hasEq?`<polygon points="${poly(a=>a.eq)}" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-dasharray="5 4"/>`:""}
+  <polygon points="${poly(a=>a.v||0)}" fill="${col}" fill-opacity=".2" stroke="${col}" stroke-width="2.5"/>
+  ${axes.map((a,i)=>{const [x,y]=pt(i,(a.v||0)/max);return`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${col}"/>`}).join("")}</svg>`;
+}
+function sysCard(R,C,side){
+  const mode=side==="m"?radarA:radarD,att=side==="m",col=att?"var(--blue)":"var(--red)";
+  const subs={sys:att?"Points marqués par combat en tachi waza, en ne-waza et sur sanctions adverses.":"Points encaissés par combat en tachi waza, en ne-waza et sur ses propres sanctions. Plus petit = mieux.",
+    fam:(att?"Points marqués":"Points encaissés")+" par combat, par famille de tachi waza : arrière en haut, contres à droite, avant en bas, balayages à gauche."+(att?"":" Plus petit = mieux."),
+    tech:(att?"Les 8 techniques debout qui marquent le plus":"Les 8 techniques debout sur lesquelles l'athlète encaisse le plus")+", en points par combat, rangées comme les familles."};
+  const ax=sysAxes(R,C,side,mode);
+  return`<div class="card"><h2>${att?"Système d'attaque":"Système de défense"}</h2><p class="sub">${subs[mode]}</p>
+   <div class="chips" style="margin-bottom:6px">${[["sys","Système d'attaque"],["fam","Familles tachi waza"],["tech","Techniques tachi waza"]].map(([k,l])=>`<button class="chip ${mode===k?"on":""}" data-${att?"ra":"rd"}="${k}">${att&&k==="sys"?l:!att&&k==="sys"?"Système de défense":l}</button>`).join("")}</div>
+   <div class="legend"><span class="${att?"":"r"}">${att?"Points marqués":"Points encaissés"}</span>${ax.every(a=>a.eq!=null)?`<span class="t">${esc(C.short)}</span>`:""}</div>${radarOne(ax,col)}</div>`;
+}
 function radarSVG(axes,team){
   if(axes.length<3)return'<p class="note">Il faut au moins 3 techniques pour tracer le radar.</p>';
   const cx=200,cy=170,Rr=112,n=axes.length,max=Math.max(...axes.map(a=>Math.max(a.m,a.p)),...(team||[]).filter(v=>v!=null),0.01);
@@ -295,9 +328,7 @@ function renderStats(){
   <div class="card wide"><h2>À retenir</h2><p class="sub">Lecture rapide. Le taux de victoire global sert de référence : <b>${fp(gv)}</b>${C&&C.win!=null?` (${esc(C.short)} : ${fp(C.win)})`:""}.</p>
    <div class="ins">${R.ins.map(i=>`<div class="in ${i.tone}"><b>${esc(i.big)}</b><span>${esc(i.txt)}</span></div>`).join("")}</div></div>
   <div class="card"><h2>Comparaison avec le collectif</h2><p class="sub">${C?`${who} face à ${esc(C.label)}. Écart bleu : mieux que le collectif, rouge : moins bien.`:"Aucune référence d'équipe : ajoute d'autres athlètes ou renseigne la référence en bas de page."}</p>${cmpTable}</div>
-  <div class="card"><h2>Radar technique</h2><p class="sub">${radarMode==="sys"?"Système d'attaque : points par combat en tachi waza, en ne-waza et sur sanctions.":radarMode==="fam"?"Familles tachi waza : points par combat. Arrière en haut, contres à droite, avant en bas, balayages à gauche.":"Techniques tachi waza : les 8 techniques debout les plus présentes, en nombre de scores, rangées comme les familles (arrière en haut, contres à droite, avant en bas, balayages à gauche)."}</p>
-   <div class="chips" id="rdMode" style="margin-bottom:6px"><button class="chip ${radarMode==="sys"?"on":""}" data-rm="sys">Système d'attaque</button><button class="chip ${radarMode==="fam"?"on":""}" data-rm="fam">Familles tachi waza</button><button class="chip ${radarMode==="tech"?"on":""}" data-rm="tech">Techniques tachi waza</button></div>
-   <div class="legend"><span>Marqués</span><span class="r">Pris</span>${teamAx&&teamAx.every(v=>v!=null)?`<span class="t">${esc(C.short)} (marqués)</span>`:""}</div>${radarSVG(rd.axes,teamAx)}</div>
+  <div class="wide sysPair">${sysCard(R,C,"m")}${sysCard(R,C,"p")}</div>
   <div class="card full"><h2>Analyse tactique · compétences</h2><p class="sub">Chaque anneau = une compétence, en %. L'anneau extérieur montre l'athlète, l'anneau intérieur gris l'équipe.</p>
    ${tactVisual(R,C)}
    <details style="margin-top:12px"><summary class="note">Tableau détaillé des situations</summary><p class="note">Fréquence : part des combats où la situation se produit. Pastille : % de victoires (bleue si 10 points au-dessus de la moyenne, rouge si 10 points en dessous).</p>
@@ -306,7 +337,6 @@ function renderStats(){
    <details style="margin-top:12px"><summary class="note">Détail par type de score</summary>
    <p class="step">Marqués</p><table><thead><tr><th></th><th class="n">M1</th><th class="n">M2</th><th class="n">M3</th><th class="n">M4</th><th class="n">GS</th><th class="n">Tot</th></tr></thead><tbody>${cRows("M")}</tbody></table>
    <p class="step">Pris</p><table><thead><tr><th></th><th class="n">M1</th><th class="n">M2</th><th class="n">M3</th><th class="n">M4</th><th class="n">GS</th><th class="n">Tot</th></tr></thead><tbody>${cRows("P")}</tbody></table></details></div>
-  <div class="card"><h2>Système d'attaque</h2><p class="sub">Points par combat, par famille technique (Ippon 10, Waza-ari 7, 2e waza-ari = Ippon : complète à 10, Yuko 5, 3e shido = hansoku 10).${C?" Après la barre oblique et trait noir : collectif.":""}</p><div class="legend"><span>Marqués</span><span class="r">Pris</span>${eqLeg}</div>${famRows}</div>
   <div class="card"><h2>Techniques qui marquent</h2><p class="sub">% scores : part de chaque technique dans les scores marqués. Le ne-waza (immobilisation, étranglement, clé) forme une seule ligne ; les shidos et hansokus ne sont pas des techniques.</p>${techList(R.techM,"M")}</div>
   <div class="card"><h2>Techniques subies</h2><p class="sub">% scores : part dans les scores encaissés (ne-waza regroupé, sanctions exclues).</p>${techList(R.techP,"P")}</div>
   <div class="card"><h2>Profil des adversaires</h2><p class="sub">Fréquence de chaque profil et % de victoires contre lui.</p>
@@ -432,6 +462,8 @@ $("v-stats").addEventListener("click",e=>{const b=e.target.closest("button");if(
     const nk=$("rfNewK").value,nv=numIn($("rfNewV").value);if(nk&&nv!=null)tech[nk]=nv;
     saveRef({label:$("rfLabel").value.trim()||"Référence équipe",vals,tech});return}
   if(b.dataset.rm){radarMode=b.dataset.rm;renderStats();return}
+  if(b.dataset.ra){radarA=b.dataset.ra;renderStats();return}
+  if(b.dataset.rd){radarD=b.dataset.rd;renderStats();return}
   if(b.id==="xXlsx")exportXlsx(b);if(b.id==="xPdf")exportPdf(b);if(b.id==="xBil")openBilan()});
 
 // ---------- Saisie ----------
