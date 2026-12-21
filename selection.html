@@ -76,6 +76,9 @@ table.lst{width:100%;border-collapse:collapse;font-size:14px}table.lst th,table.
 .printHead{display:flex;gap:14px;align-items:center;border-bottom:3px solid var(--gold);padding-bottom:10px;margin-bottom:14px}
 .printHead img{width:58px;height:58px;border-radius:50%}.printHead h1{font-size:26px;color:var(--ink)}.printHead .ph-a{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;font-size:13px}
 .printHead .ph-a span{display:flex;align-items:center;gap:5px}.printHead .ph-a i{width:11px;height:11px;border-radius:3px;display:inline-block}
+body.pdfMode main{max-width:900px!important}
+body.pdfMode .hdd,body.pdfMode .sx-dd,body.pdfMode #src{display:none!important}
+body.pdfMode .sx-bar.team .sx-fl,body.pdfMode .sx-hatch{background:linear-gradient(45deg,#33506b 25%,#9aa7b4 25%,#9aa7b4 50%,#33506b 50%,#33506b 75%,#9aa7b4 75%)!important;background-size:10px 10px!important}
 @media print{
  @page{size:A4;margin:12mm}
  body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -108,7 +111,7 @@ table.lst{width:100%;border-collapse:collapse;font-size:14px}table.lst th,table.
 <div id="out"></div>
 <div id="out2" hidden></div>
 </main>
-<script src="sel-core.js?v=202612202049"></script>
+<script src="sel-core.js?v=202612202104"></script>
 <script>
 const {TEAM,TEAM2,COL,TEAMC,TEAM2C}=SELC,isTeam=nm=>nm===TEAM||nm===TEAM2;
 const $=id=>document.getElementById(id),esc=SELC.esc;
@@ -221,9 +224,35 @@ $("pdfBtn").onclick=()=>{
     <div class="ph-a">${prof.map(p=>`<span><i style="background:${p.c}"></i><b>${esc(p.nm)}</b></span>`).join("")}</div>
     <div class="note" style="margin-top:4px">${esc([F.ev||"Toutes les compétitions",F.cat||"Toutes les catégories"].join(" · "))}${tab==="h2h"?"":` · ${crit} critère${crit>1?"s":""}`} · édité le ${new Date().toLocaleDateString("fr-FR")}</div></div>`;
   $("printHead").hidden=false;
-  const old=document.title;document.title=(tab==="h2h"?"Affrontements directs":"Rapport de sélection")+" - "+prof.filter(p=>!p.team).map(p=>p.nm).join(", ");
-  setTimeout(()=>{window.print();document.title=old;$("printHead").hidden=true},80);
+  const name=(tab==="h2h"?"Affrontements directs":"Rapport de sélection")+" - "+prof.filter(p=>!p.team).map(p=>p.nm).join(", ");
+  savePdf(name).catch(err=>{console.error(err);alert("Le PDF n'a pas pu être créé ("+(err&&err.message||err)+"). La fenêtre d'impression va s'ouvrir à la place.");const old=document.title;document.title=name;window.print();document.title=old}).finally(()=>{$("printHead").hidden=true});
 };
+// ---------- vrai fichier PDF téléchargé (jsPDF + html2canvas), découpé proprement en pages A4 ----------
+const loadJs=src=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>ko(new Error("bibliothèque PDF injoignable"));document.head.appendChild(s)});
+async function savePdf(name){
+  const btn=$("pdfBtn"),lbl=btn.textContent;btn.disabled=true;btn.textContent="Création du PDF…";
+  try{
+    await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    await loadJs("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+    document.body.classList.add("pdfMode");await new Promise(r=>setTimeout(r,120));
+    const root=tab==="h2h"?$("out2"):$("out"),W=root.getBoundingClientRect().width;
+    const pdf=new jspdf.jsPDF({unit:"mm",format:"a4"}),M=10,PW=210-2*M,PH=297-2*M,k=PW/W,maxPx=PH/k;
+    const pick=el=>{const h=el.getBoundingClientRect().height;if(h<=maxPx||!el.children.length)return h>2?[el]:[];
+      const kids=[...el.children].filter(c=>getComputedStyle(c).display!=="none");return kids.length?kids.flatMap(pick):[el]};
+    const blocks=[$("printHead"),...[...root.children].flatMap(pick)];
+    let y=M;
+    for(const el of blocks){
+      const cv=await html2canvas(el,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false});
+      const wMm=el.getBoundingClientRect().width*k,hMm=cv.height/cv.width*wMm;
+      if(hMm<=PH){if(y+hMm>M+PH){pdf.addPage();y=M}pdf.addImage(cv.toDataURL("image/jpeg",.92),"JPEG",M,y,wMm,hMm);y+=hMm+3;continue}
+      // bloc plus haut qu'une page : découpe en tranches
+      const slicePx=Math.floor(PH/wMm*cv.width);for(let sy=0;sy<cv.height;sy+=slicePx){const c2=document.createElement("canvas");c2.width=cv.width;c2.height=Math.min(slicePx,cv.height-sy);c2.getContext("2d").drawImage(cv,0,sy,cv.width,c2.height,0,0,cv.width,c2.height);
+        if(y>M){pdf.addPage();y=M}const h2=c2.height/c2.width*wMm;pdf.addImage(c2.toDataURL("image/jpeg",.92),"JPEG",M,y,wMm,h2);y+=h2+3}
+    }
+    const n=pdf.getNumberOfPages();for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(120);pdf.text(`Fédération Polynésienne de Judo · ${i} / ${n}`,105,292,{align:"center"})}
+    pdf.save(name.replace(/[\\/:*?"<>|]+/g," ").slice(0,120)+".pdf");
+  }finally{document.body.classList.remove("pdfMode");btn.disabled=false;btn.textContent=lbl}
+}
 // Les données viennent de l'espace entraîneur (onglet qui a ouvert cette page) : rien n'est lu en ligne.
 const opener=window.opener;
 $("back").onclick=()=>{if(opener&&!opener.closed){opener.focus();window.close()}else location.href="admin.html"};
