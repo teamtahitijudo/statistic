@@ -937,17 +937,38 @@ async function athleteBoot(){
     const {key,file}=await codeKeys(code);let box;
     try{box=await fetchJSON(file)}catch(x){throw new Error(x.status===404?"Code inconnu. Vérifie-le ou demande-le à ton entraîneur.":"Connexion impossible, réessaie dans un instant.")}
     let B;try{B=await unseal(key,box)}catch(x){throw new Error("Code inconnu. Vérifie-le ou demande-le à ton entraîneur.")}
+    if(B.staff){try{sessionStorage.setItem("jstat-staff",code)}catch(e){}return staffPick(B,open)}
     S={athletes:[B.ath],events:B.events||[],techs:B.techs||[],comps:B.comps||[],fights:B.fights||[],imports:[]};setTechs(S.techs);
     REF=B.ref||null;TEAM_PRE=B.team||null;SEL_TEAM=B.selTeam||null;F={ath:B.ath.name,cat:"",comp:""};
     try{sessionStorage.setItem("jstat-code",code)}catch(e){}
-    $("ghWho").innerHTML=`<b>${esc(B.ath.name)}</b> · données du ${esc(fdt(B.updated))} <button class="hb" id="ghOut">Se déconnecter</button>`;
-    $("ghOut").onclick=()=>{try{sessionStorage.removeItem("jstat-code")}catch(e){}location.reload()};
+    let staff=null;try{staff=sessionStorage.getItem("jstat-staff")}catch(e){}
+    $("ghWho").innerHTML=`<b>${esc(B.ath.name)}</b> · données du ${esc(fdt(B.updated))} ${staff?`<button class="hb" id="ghSw">Changer d'athlète</button>`:""}<button class="hb" id="ghOut">Se déconnecter</button>`;
+    $("ghOut").onclick=()=>{try{sessionStorage.removeItem("jstat-code");sessionStorage.removeItem("jstat-staff")}catch(e){}location.reload()};
+    if(staff)$("ghSw").onclick=()=>{try{sessionStorage.removeItem("jstat-code")}catch(e){}location.reload()};
     show("stats");renderAll();
   };
-  let saved=null;try{saved=sessionStorage.getItem("jstat-code")}catch(e){}
+  let saved=null,staff=null;try{saved=sessionStorage.getItem("jstat-code");staff=sessionStorage.getItem("jstat-staff")}catch(e){}
   if(saved){try{await open(saved);return}catch(e){}}
+  if(staff){try{await open(staff);return}catch(e){}}
   ghLogin({title:"Mes statistiques de combat",sub:"Entre le code personnel donné par ton entraîneur. Tu verras uniquement tes combats, comparés à la moyenne de l'équipe.",label:"Code athlète",type:"text",btn:"Voir mes stats",onSubmit:open,
     extra:`<p class="note" style="margin-top:14px">Équipe de Polynésie de judo · <a href="admin.html">Espace entraîneur</a></p>`});
+}
+
+// code entraîneur : choisir l'athlète à afficher (regroupés par catégorie de poids)
+function staffPick(B,open){
+  return new Promise(()=>{
+    const wk=w=>{const m=String(w||"").replace(/\s/g,"").match(/^([+-])(\d+)/);if(!m)return[3,9999,""];const v=m[1]+m[2],num=+m[2]+(m[1]==="+"?1000:0);
+      const F=["-40","-44","-48","-52","-57","-63","-70","-78","+70","+78"],M=["-46","-50","-55","-60","-66","-73","-81","-90","-100","+90","+100"];return[F.includes(v)&&!M.includes(v)?1:2,num,v]};
+    const G=new Map();for(const a of B.athletes){const k=wk(a.weight),key=k[0]*100000+k[1],lab=k[0]===3?"Sans catégorie de poids":`${k[0]===1?"Féminines":"Masculins"} · ${k[2]} kg`;if(!G.has(key))G.set(key,{lab,L:[]});G.get(key).L.push(a)}
+    const box=document.createElement("div");box.id="ghLogin";box.className="ghlogin";
+    box.innerHTML=`<form class="card" autocomplete="off"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><h1>Accès entraîneur</h1><p class="sub">Choisis l'athlète dont tu veux voir les statistiques.</p>
+      <label for="stSel">Athlète</label><select id="stSel">${[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>`<optgroup label="${esc(g.lab)}">${g.L.sort((x,y)=>x.name.localeCompare(y.name,"fr")).map(a=>`<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("")}</optgroup>`).join("")}</select>
+      <p class="ghErr" id="stErr" role="alert"></p><button class="primary" type="submit">Voir ses statistiques</button>
+      <p class="note" style="margin-top:14px"><a href="#" id="stOut">Se déconnecter</a></p></form>`;
+    document.querySelectorAll("#ghLogin").forEach(x=>x.remove());document.body.appendChild(box);document.body.classList.add("locked");
+    $("stOut").onclick=e=>{e.preventDefault();try{sessionStorage.removeItem("jstat-staff");sessionStorage.removeItem("jstat-code")}catch(x){}location.reload()};
+    box.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();try{await open($("stSel").value);box.remove();document.body.classList.remove("locked")}catch(x){$("stErr").textContent=x&&x.message||"Erreur"}});
+  });
 }
 
 // ---------- rythme du combat (page Statistiques) : présentation du modèle, + combats courts / longs ----------
@@ -1165,14 +1186,16 @@ function renderH2H(){
 // ================== ESPACE ADMINISTRATEUR ==================
 const AD={key:null,salt:null,iter:GH_ITER_ADMIN,serverUpdated:"",dirty:false,pass:null,mustChange:false};
 const DRAFT_KEY="jstat-admin-draft",TOKEN_KEY="jstat-admin-token";
-function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports},ref:REF||null,mustChange:!!AD.mustChange,pubHash:AD.pubHash||{}}}
+function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports},ref:REF||null,mustChange:!!AD.mustChange,pubHash:AD.pubHash||{},staffCode:AD.staffCode||""}}
 async function adminSaveDraft(){if(!AD.key)return;AD.dirty=true;ghBadge();
   try{const st=adminState();st.basedOn=AD.serverUpdated;const box=await seal(AD.key,st);localStorage.setItem(DRAFT_KEY,JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...box}))}catch(e){toast("Brouillon non enregistré sur cet appareil")}}
 function ghBadge(){const b=$("ghPub");if(b){b.classList.toggle("primary",AD.dirty);b.textContent=AD.dirty?"Publier les modifications":"Publier"}}
-function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[]};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{}}
+function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[]};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{};AD.staffCode=st.staffCode||""}
 function ensureCodes(){const names=athletes();let n=0;
   for(const name of names){let a=(S.athletes||[]).find(x=>x.name===name);if(!a){a={id:uid("a"),name};S.athletes.push(a)}if(!a.code){a.code=newCode();n++}}
   const used=new Set();for(const a of S.athletes){while(used.has(normCode(a.code)))a.code=newCode();used.add(normCode(a.code))}
+  // code entraîneur : ouvre l'espace athlète avec accès à tous les athlètes
+  if(!AD.staffCode){AD.staffCode=newCode();n++}while(used.has(normCode(AD.staffCode)))AD.staffCode=newCode();
   return n}
 async function adminBoot(){
   mode="local";
@@ -1220,6 +1243,8 @@ async function buildFiles(progress,all){
     const h=await sha256hex(JSON.stringify(B));hashes[file]=h;
     if(prev[file]!==h){B.updated=updated;files[file]=JSON.stringify(await seal(key,B));changed++}
     progress&&progress(++i,names.length)}
+  {const SB={v:1,staff:true,athletes:names.map(n=>{const a=S.athletes.find(x=>x.name===n);return{name:a.name,weight:a.weight||"",code:a.code}})};
+   const {key,file}=await codeKeys(AD.staffCode);live.add(file);const h=await sha256hex(JSON.stringify(SB));hashes[file]=h;if(prev[file]!==h){files[file]=JSON.stringify(await seal(key,SB));changed++}}
   const st=adminState();st.updated=updated;st.pubHash=hashes;
   files["data/admin.enc"]=JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...await seal(AD.key,st)});
   return{files,updated,hashes,live,changed,total:names.length};
@@ -1264,7 +1289,7 @@ function openCodes(){renderCodes();openPanel("codesPanel")}
 function renderCodes(){
   ensureCodes();const all=athletes().map(n=>S.athletes.find(a=>a.name===n));
   const nb=n=>S.fights.filter(f=>{const c=S.comps.find(x=>x.id===f.compId);return c&&c.athlete===n}).length;
-  $("codesList").innerHTML=(AD.dirty?`<p class="banner" style="background:var(--redS)"><b>Modifications non publiées.</b> Un code nouveau ou changé ne fonctionne qu'après un clic sur « Publier ».</p>`:"")+`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.ref?`<code>${esc(a.ref)}</code>`:'<span class="note">—</span>'}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
+  $("codesList").innerHTML=(AD.dirty?`<p class="banner" style="background:var(--redS)"><b>Modifications non publiées.</b> Un code nouveau ou changé ne fonctionne qu'après un clic sur « Publier ».</p>`:"")+`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody><tr class="staffRow"><td><b>Code entraîneur</b><br><span class="note">ouvre l'espace athlète avec accès à tous les athlètes</span></td><td><span class="note">—</span></td><td><code class="code">${esc(AD.staffCode)}</code></td><td class="n">tous</td><td><button class="hb" data-scopy="1">Copier</button> <button class="hb" data-snew="1">Nouveau code</button></td></tr>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.ref?`<code>${esc(a.ref)}</code>`:'<span class="note">—</span>'}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
   getToken().then(t=>{$("tkState").textContent=t?"Jeton enregistré sur cet appareil (chiffré).":"Aucun jeton sur cet appareil."});
 }
 async function copyTxt(t){try{await navigator.clipboard.writeText(t);toast("Copié")}catch(e){prompt("Copie ce texte :",t)}}
@@ -1281,7 +1306,10 @@ function codesUI(){
   $("wordFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;toast("Lecture du document Word…");
     try{const r=await wordImportDocx(f);PREP={batch:uid("w"),label:"Word · "+f.name.replace(/\.docx$/i,""),summary:r.summary,docs:r.docs,review:r.review,placeLog:r.placeLog};renderPrep();$("prepCard").scrollIntoView({behavior:"smooth"})}
     catch(x){toast("Lecture impossible : "+(x.message||x))}};
-  $("codesList").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const a=S.athletes.find(x=>x.id===(b.dataset.ccopy||b.dataset.cnew));if(!a)return;
+  $("codesList").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.scopy)return copyTxt("Code entraîneur (espace athlète) : "+AD.staffCode);
+    if(b.dataset.snew){if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}AD.staffCode=newCode();ensureCodes();await adminSaveDraft();renderCodes();toast("Nouveau code entraîneur : l'ancien ne marchera plus après publication");return}
+    const a=S.athletes.find(x=>x.id===(b.dataset.ccopy||b.dataset.cnew));if(!a)return;
     if(b.dataset.ccopy)return copyTxt(a.name+" : "+a.code);
     if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}
     a.code=newCode();await adminSaveDraft();renderCodes();toast("Nouveau code : l'ancien ne marchera plus après publication")});
