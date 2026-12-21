@@ -975,15 +975,16 @@ function staffPick(B,open){
     const wk=w=>{const m=String(w||"").replace(/\s/g,"").match(/^([+-])(\d+)/);if(!m)return[3,9999,""];const v=m[1]+m[2],num=+m[2]+(m[1]==="+"?1000:0);
       const F=["-40","-44","-48","-52","-57","-63","-70","-78","+70","+78"],M=["-46","-50","-55","-60","-66","-73","-81","-90","-100","+90","+100"];return[F.includes(v)&&!M.includes(v)?1:2,num,v]};
     const G=new Map();for(const a of B.athletes){const k=wk(a.weight),key=k[0]*100000+k[1],lab=k[0]===3?"Sans catégorie de poids":`${k[0]===1?"Féminines":"Masculins"} · ${k[2]} kg`;if(!G.has(key))G.set(key,{lab,L:[]});G.get(key).L.push(a)}
-    const GRPS=[];const grpSec=(t,L)=>L.length?`<fieldset class="stSet"><legend>${t}</legend>${L.map(([nm,names])=>{GRPS.push([nm,names]);return`<label><input type="checkbox" data-g="${GRPS.length-1}"> ${esc(nm)} <span class="note">(${names.length})</span></label>`}).join("")}</fieldset>`:"";
+    const GRPS=[];const grpSec=(t,L,solo)=>L.length?`<fieldset class="stSet"><legend>${t}</legend>${L.map(([nm,names])=>{GRPS.push([nm,names]);return`<label><input type="checkbox" data-g="${GRPS.length-1}"> ${esc(nm)}${solo?"":` <span class="note">(${names.length})</span>`}</label>`}).join("")}</fieldset>`:"";
     const box=document.createElement("div");box.id="ghLogin";box.className="ghlogin";
     box.innerHTML=`<form class="card" autocomplete="off"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><h1>Accès entraîneur${B.club?` · ${esc(B.club)}`:""}</h1><p class="sub">Choisis l'athlète dont tu veux voir les statistiques.</p>
       <label for="stSel">Athlète</label><select id="stSel"><option value="${esc(normCode(sessionStorage.getItem("jstat-staff")||"")+"EQUIPE")}">${B.club?"Tout le club "+esc(B.club):"Toute l'équipe"}</option>${B.allTeam?`<option value="${esc(B.allTeam)}">Toute l'équipe</option>`:""}${[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>`<optgroup label="${esc(g.lab)}">${g.L.sort((x,y)=>x.name.localeCompare(y.name,"fr")).map(a=>`<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("")}</optgroup>`).join("")}</select>
       <p class="ghErr" id="stErr" role="alert"></p><button class="primary" type="submit">Voir ses statistiques</button>
-      <div class="stGrp"><h2>Une partie de l'équipe</h2><p class="note">Coche un ou plusieurs groupes : les statistiques portent sur tous leurs athlètes réunis, comparés à la moyenne de toute l'équipe de Polynésie.</p>
+      <div class="stGrp"><h2>Une partie de l'équipe</h2><p class="note">Coche un ou plusieurs groupes, clubs, catégories ou athlètes : les statistiques portent sur tous leurs athlètes réunis, comparés à la moyenne de toute l'équipe de Polynésie.</p>
        ${grpSec("Groupes",(B.groups||[]).filter(g=>g.members.length).map(g=>[g.name,g.members]))}
        ${B.club?"":grpSec("Clubs",[...new Set(B.athletes.map(a=>a.club).filter(Boolean))].sort((x,y)=>x.localeCompare(y,"fr")).map(c=>[c,B.athletes.filter(a=>a.club===c).map(a=>a.name)]))}
        ${grpSec("Catégories de poids",[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>[g.lab,g.L.map(a=>a.name)]))}
+       <details class="stAth"><summary>Athlètes (à ajouter un par un)</summary>${grpSec("Athlètes",[...G.entries()].sort((x,y)=>x[0]-y[0]).flatMap(([,g])=>g.L.slice().sort((x,y)=>x.name.localeCompare(y.name,"fr")).map(a=>[a.name,[a.name]])),true)}</details>
        <button type="button" class="primary" id="stGo">Voir ce groupe</button></div>
       <p class="note" style="margin-top:14px"><a href="#" id="stOut">Se déconnecter</a></p></form>`;
     document.querySelectorAll("#ghLogin").forEach(x=>x.remove());document.body.appendChild(box);document.body.classList.add("locked");
