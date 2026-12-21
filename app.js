@@ -1015,7 +1015,7 @@ function showIx(){
 
 
 // ---------- Bilan statistique (espace athlète) : toutes les compétences, code couleur ----------
-const BIL_DEN={aBackL:"Trail",aKeepL:"Lead",vsE:"nE",vsL:"nL",ekD:"nD",ekG:"nG",ekA:"nA",wIppV:"V",tKeep:"F1",tKeepL:"Lead",tBack:"F2",tBackL:"Trail",tTieL:"Tie",tGS:"GS",tSh1MV:"sh1M",tSh1PV:"sh1P",tSh2PV:"sh2P",tSh2MV:"sh2M",cs1:"c60",cs2:"c120",cs3:"c180",cl3:"l180",cl4:"l240"};
+const BIL_DEN={aBackL:"Trail",aKeepL:"Lead",tTieGS:"TG",vsE:"nE",vsL:"nL",ekD:"nD",ekG:"nG",ekA:"nA",wIppV:"V",tKeep:"F1",tKeepL:"Lead",tBack:"F2",tBackL:"Trail",tTieL:"Tie",tGS:"GS",tSh1MV:"sh1M",tSh1PV:"sh1P",tSh2PV:"sh2P",tSh2MV:"sh2M",cs1:"c60",cs2:"c120",cs3:"c180",cl3:"l180",cl4:"l240"};
 const BIL_REL=20; // écart relatif (%) pour les chiffres qui ne sont pas des pourcentages
 const BIL_SKIP=new Set(["N","dur","natio","rythme"]);
 const BIL_TAC_EXTRA=[["Compétences liées à la durée des combats",["cs1","cs2","cs3","cl3","cl4"]],["Pousser à la faute et éviter les sanctions",["tFaultN","tFaultP","tAvoid"]]];

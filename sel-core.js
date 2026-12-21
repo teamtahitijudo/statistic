@@ -59,6 +59,7 @@ window.SELC = (function () {
     ["tBack", "tac", "Capacité à revenir au score", "% de combats gagnés quand l'adversaire marque en premier", pct, 1, s => s.F2 ? s.F2V / s.F2 : null, s => nb(s.F2, "combat")],
     ["tBackL", "tac", "Revenir au score dans la dernière minute", "% de combats gagnés quand il est mené à 1 min de la fin", pct, 1, s => s.Trail ? s.TrailV / s.Trail : null, s => nb(s.Trail, "combat")],
     ["tTieL", "tac", "Faire la différence dans la dernière minute", "% de combats gagnés quand le score est à égalité à 1 min de la fin", pct, 1, s => s.Tie ? s.TieV / s.Tie : null, s => nb(s.Tie, "combat")],
+    ["tTieGS", "tac", "Faire la différence dans la dernière minute ou au golden score", "% de combats gagnés quand le score est à égalité à 1 min de la fin ou que le combat va au golden score", pct, 1, s => s.TG ? s.TGV / s.TG : null, s => nb(s.TG, "combat")],
     ["tGS", "tac", "Capacité à gagner les golden score", "% de golden score gagnés", pct, 1, s => s.GS ? s.GSV / s.GS : null, s => nb(s.GS, "combat")],
     ["tSh1M", "tac", "Marquer le premier shido à 0-0", "% de combats où l'adversaire prend le 1er shido, à 0-0", pct, 1, s => s.N ? s.sh1M / s.N : null],
     ["tSh1MV", "tac", "Gagner après avoir marqué le premier shido à 0-0", "% de combats gagnés quand l'adversaire prend le 1er shido à 0-0", pct, 1, s => s.sh1M ? s.sh1MV / s.sh1M : null, s => nb(s.sh1M, "combat")],
@@ -86,7 +87,7 @@ window.SELC = (function () {
     const comps = a.comps.filter(c => (!F.ev || c.ev === F.ev) && (!F.cat || c.cat === F.cat)), ids = new Set(comps.map(c => c.id));
     const s = { N: 0, V: 0, med: comps.filter(c => ["OR", "AR", "BR"].includes(c.place)).length, ptsM: 0, ptsP: 0, scM: 0, GS: 0, GSV: 0, F1: 0, F1V: 0, F2: 0, F2V: 0, fam: { avt: 0, arr: 0, bal: 0, ctr: 0, nw: 0 }, div: 0, shP: 0, shM: 0,
       nG: 0, vG: 0, nD: 0, vD: 0, nA: 0, vA: 0, nwP: 0, tech: {}, debM: 0, debP: 0, sanM: 0, sanP: 0, minM: [0, 0, 0, 0], minP: [0, 0, 0, 0], gsM: 0, gsP: 0,
-      durT: 0, wI: 0, wID: 0, wIS: 0, w2W: 0, wH: 0, w3S: 0, w60: 0, w120: 0, Lead: 0, LeadV: 0, Trail: 0, TrailV: 0, Tie: 0, TieV: 0, sh1M: 0, sh1MV: 0, sh1P: 0, sh1PV: 0, sh2P: 0, sh2PV: 0, sh2M: 0, sh2MV: 0, nE: 0, vE: 0, nL: 0, vL: 0, byC: {}, c60: 0, v60: 0, c120: 0, v120: 0, c180: 0, v180: 0, l180: 0, vl180: 0, l240: 0, vl240: 0 };
+      durT: 0, wI: 0, wID: 0, wIS: 0, w2W: 0, wH: 0, w3S: 0, w60: 0, w120: 0, Lead: 0, LeadV: 0, Trail: 0, TrailV: 0, Tie: 0, TieV: 0, TG: 0, TGV: 0, sh1M: 0, sh1MV: 0, sh1P: 0, sh1PV: 0, sh2P: 0, sh2PV: 0, sh2M: 0, sh2MV: 0, nE: 0, vE: 0, nL: 0, vL: 0, byC: {}, c60: 0, v60: 0, c120: 0, v120: 0, c180: 0, v180: 0, l180: 0, vl180: 0, l240: 0, vl240: 0 };
     const kinds = new Set();
     for (const f of a.fights) {
       if (!ids.has(f.c)) continue; s.N++; const win = f.res === "V"; if (win) s.V++;
@@ -136,6 +137,7 @@ window.SELC = (function () {
       if (first === "M") { s.F1++; if (win) s.F1V++ } else if (first === "P") { s.F2++; if (win) s.F2V++ }
       const lead = at.M.W !== at.P.W ? at.M.W - at.P.W : at.M.Y - at.P.Y;
       if (!ended) { if (lead > 0) { s.Lead++; if (win) s.LeadV++ } else if (lead < 0) { s.Trail++; if (win) s.TrailV++ } else { s.Tie++; if (win) s.TieV++ } }
+      if ((!ended && lead === 0) || gs) { s.TG++; if (win) s.TGV++ }
       { const co = String(f.country || "").toUpperCase(); if (co) { const b = s.byC[co] = s.byC[co] || { n: 0, v: 0 }; b.n++; if (win) b.v++; if (co === "PYF") { s.nL++; if (win) s.vL++ } else { s.nE++; if (win) s.vE++ } } }
       if (f.lat === "G") { s.nG++; if (win) s.vG++ } else if (f.lat === "A") { s.nA++; if (win) s.vA++ } else { s.nD++; if (win) s.vD++ }
     }
@@ -271,7 +273,7 @@ window.SELC = (function () {
 
   // ---------- code couleur face à l'équipe : point fort / standard / point d'amélioration ----------
   const LV_GAP = 10, LV_REL = 20, LV_MIN = 5, LV_COL = { g: "#1f8a4c", m: "#e8890c", b: "#ce1126", few: "#b9b3bd" };
-  const LV_DEN = { vsE: "nE", vsL: "nL", ekD: "nD", ekG: "nG", ekA: "nA", wIppV: "V", tKeep: "F1", tKeepL: "Lead", aKeepL: "Lead", tBack: "F2", tBackL: "Trail", aBackL: "Trail", tTieL: "Tie", tGS: "GS", tSh1MV: "sh1M", tSh1PV: "sh1P", tSh2PV: "sh2P", tSh2MV: "sh2M", cs1: "c60", cs2: "c120", cs3: "c180", cl3: "l180", cl4: "l240" };
+  const LV_DEN = { vsE: "nE", vsL: "nL", ekD: "nD", ekG: "nG", ekA: "nA", wIppV: "V", tKeep: "F1", tKeepL: "Lead", aKeepL: "Lead", tBack: "F2", tBackL: "Trail", aBackL: "Trail", tTieL: "Tie", tTieGS: "TG", tGS: "GS", tSh1MV: "sh1M", tSh1PV: "sh1P", tSh2PV: "sh2P", tSh2MV: "sh2M", cs1: "c60", cs2: "c120", cs3: "c180", cl3: "l180", cl4: "l240" };
   // a : profil d'athlète, T : profil équipe, c : critère → "g" | "m" | "b" | "few" | null (pas de jugement)
   function level(a, T, c) {
     if (!T || !c[5] || a.team) return null; const v = a.v[c[0]], t = T.v[c[0]]; if (v == null || t == null) return null;
