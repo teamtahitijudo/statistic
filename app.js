@@ -978,7 +978,7 @@ function staffPick(B,open){
     const GRPS=[];const grpSec=(t,L)=>L.length?`<fieldset class="stSet"><legend>${t}</legend>${L.map(([nm,names])=>{GRPS.push([nm,names]);return`<label><input type="checkbox" data-g="${GRPS.length-1}"> ${esc(nm)} <span class="note">(${names.length})</span></label>`}).join("")}</fieldset>`:"";
     const box=document.createElement("div");box.id="ghLogin";box.className="ghlogin";
     box.innerHTML=`<form class="card" autocomplete="off"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><h1>Accès entraîneur${B.club?` · ${esc(B.club)}`:""}</h1><p class="sub">Choisis l'athlète dont tu veux voir les statistiques.</p>
-      <label for="stSel">Athlète</label><select id="stSel"><option value="${esc(normCode(sessionStorage.getItem("jstat-staff")||"")+"EQUIPE")}">${B.club?"Tout le club "+esc(B.club):"Toute l'équipe"}</option>${[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>`<optgroup label="${esc(g.lab)}">${g.L.sort((x,y)=>x.name.localeCompare(y.name,"fr")).map(a=>`<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("")}</optgroup>`).join("")}</select>
+      <label for="stSel">Athlète</label><select id="stSel"><option value="${esc(normCode(sessionStorage.getItem("jstat-staff")||"")+"EQUIPE")}">${B.club?"Tout le club "+esc(B.club):"Toute l'équipe"}</option>${B.allTeam?`<option value="${esc(B.allTeam)}">Toute l'équipe</option>`:""}${[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>`<optgroup label="${esc(g.lab)}">${g.L.sort((x,y)=>x.name.localeCompare(y.name,"fr")).map(a=>`<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("")}</optgroup>`).join("")}</select>
       <p class="ghErr" id="stErr" role="alert"></p><button class="primary" type="submit">Voir ses statistiques</button>
       <div class="stGrp"><h2>Une partie de l'équipe</h2><p class="note">Coche un ou plusieurs groupes : les statistiques portent sur tous leurs athlètes réunis, comparés à la moyenne de toute l'équipe de Polynésie.</p>
        ${grpSec("Groupes",(B.groups||[]).filter(g=>g.members.length).map(g=>[g.name,g.members]))}
@@ -1210,11 +1210,11 @@ function renderH2H(){
 // ================== ESPACE ADMINISTRATEUR ==================
 const AD={key:null,salt:null,iter:GH_ITER_ADMIN,serverUpdated:"",dirty:false,pass:null,mustChange:false};
 const DRAFT_KEY="jstat-admin-draft",TOKEN_KEY="jstat-admin-token";
-function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports,groups:S.groups||null},ref:REF||null,mustChange:!!AD.mustChange,pubHash:AD.pubHash||{},staffCode:AD.staffCode||"",clubCodes:AD.clubCodes||{}}}
+function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports,groups:S.groups||null},ref:REF||null,mustChange:!!AD.mustChange,pubHash:AD.pubHash||{},staffCode:AD.staffCode||"",clubCodes:AD.clubCodes||{},teamSecret:AD.teamSecret||""}}
 async function adminSaveDraft(){if(!AD.key)return;AD.dirty=true;ghBadge();
   try{const st=adminState();st.basedOn=AD.serverUpdated;const box=await seal(AD.key,st);localStorage.setItem(DRAFT_KEY,JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...box}))}catch(e){toast("Brouillon non enregistré sur cet appareil")}}
 function ghBadge(){const b=$("ghPub");if(b){b.classList.toggle("primary",AD.dirty);b.textContent=AD.dirty?"Publier les modifications":"Publier"}}
-function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[],groups:d.groups||null};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{};AD.staffCode=st.staffCode||"";AD.clubCodes=st.clubCodes||{}}
+function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[],groups:d.groups||null};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{};AD.staffCode=st.staffCode||"";AD.clubCodes=st.clubCodes||{};AD.teamSecret=st.teamSecret||""}
 const DEFAULT_GROUPS=[["CPP 2026-2027",["Lukas Chene","Kearii Chene","Rahiti Reia","Anapa Anania","Imihere Teriiatetoofa","Jade Popoff","Natimoana Guilloux","Raimana Villard","Tuaraki Noguera","Livie Rahmoun","Hanalei Perolini"]],["Anciens du CPP",["Haukea Vitielli","Ambre Popoff","Jefferson Yersin"]]];
 const normNm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’'`]/g,"").toUpperCase().replace(/[^A-Z]/g,"");
 // clubs donnés par l'entraîneur (déc. 2026) : appliqués une seule fois, aux athlètes dont le club n'a jamais été renseigné
@@ -1229,6 +1229,7 @@ function ensureCodes(){const names=athletes();let n=0;
   if(!S.groups){S.groups=DEFAULT_GROUPS.map(([nm,L])=>({id:uid("g"),name:nm,members:L.map(x=>{const k=normNm(x);const a=S.athletes.find(y=>normNm(y.name)===k);return a?a.name:null}).filter(Boolean)}));n++}
   // code entraîneur : ouvre l'espace athlète avec accès à tous les athlètes
   if(!AD.staffCode){AD.staffCode=newCode();n++}while(used.has(normCode(AD.staffCode)))AD.staffCode=newCode();used.add(normCode(AD.staffCode));
+  if(!AD.teamSecret){AD.teamSecret=newCode()+newCode();n++} // clé de la vue « Toute l'équipe » partagée avec les codes de club
   AD.clubCodes=AD.clubCodes||{};for(const c of new Set(S.athletes.map(a=>a.club).filter(Boolean))){if(!AD.clubCodes[c]){AD.clubCodes[c]=newCode();n++}while(used.has(normCode(AD.clubCodes[c])))AD.clubCodes[c]=newCode();used.add(normCode(AD.clubCodes[c]))}
   return n}
 async function adminBoot(){
@@ -1279,7 +1280,7 @@ async function buildFiles(progress,all){
     progress&&progress(++i,names.length)}
   // accès entraîneur : un code pour tous les athlètes, et un code par club (athlètes du club uniquement)
   const putStaff=async(code,list,club)=>{
-    const SB={v:1,staff:true,club:club||"",athletes:list.map(a=>({name:a.name,weight:a.weight||"",club:a.club||"",code:a.code})),groups:club?[]:(S.groups||[]).map(g=>({name:g.name,members:g.members}))};
+    const SB={v:1,staff:true,club:club||"",allTeam:club?AD.teamSecret:"",athletes:list.map(a=>({name:a.name,weight:a.weight||"",club:a.club||"",code:a.code})),groups:club?[]:(S.groups||[]).map(g=>({name:g.name,members:g.members}))};
     const {key,file}=await codeKeys(code);live.add(file);const h=await sha256hex(JSON.stringify(SB));hashes[file]=h;if(prev[file]!==h){files[file]=JSON.stringify(await seal(key,SB));changed++}
     // « Toute l'équipe » / « Tout le club » : données des athlètes concernés (sans licence ni codes) + moyennes de toute l'équipe comme référence
     const keep=new Set(list.map(a=>a.name)),cids=new Set(S.comps.filter(c=>keep.has(c.athlete)).map(c=>c.id)),evs=new Set(S.comps.filter(c=>cids.has(c.id)).map(c=>c.evtId));
@@ -1288,6 +1289,10 @@ async function buildFiles(progress,all){
     const TK2=await codeKeys(normCode(code)+"EQUIPE");live.add(TK2.file);const h2=await sha256hex(JSON.stringify(TB));hashes[TK2.file]=h2;if(prev[TK2.file]!==h2){TB.updated=updated;files[TK2.file]=JSON.stringify(await seal(TK2.key,TB));changed++}};
   const allA=names.map(n=>S.athletes.find(x=>x.name===n));
   await putStaff(AD.staffCode,allA,"");
+  // « Toute l'équipe » pour les entraîneurs de club : statistiques collectives (fichier commun, ouvert par la clé donnée dans leur accès)
+  {const TB={v:1,teamAll:true,club:"",athletes:allA.map(a=>({name:a.name,weight:a.weight||"",lat:a.lat||"",sex:a.sex||"",club:a.club||""})),events:(S.events||[]).map(({batch,...e})=>e),techs:S.techs||[],
+     comps:S.comps.map(({batch,...c})=>c),fights:S.fights.map(({batch,...f})=>f),ref:REF||null};
+   const T3=await codeKeys(AD.teamSecret);live.add(T3.file);const h3=await sha256hex(JSON.stringify(TB));hashes[T3.file]=h3;if(prev[T3.file]!==h3){TB.updated=updated;files[T3.file]=JSON.stringify(await seal(T3.key,TB));changed++}}
   for(const [club,code] of Object.entries(AD.clubCodes||{})){const L=allA.filter(a=>a.club===club);if(L.length)await putStaff(code,L,club)}
   const st=adminState();st.updated=updated;st.pubHash=hashes;
   files["data/admin.enc"]=JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...await seal(AD.key,st)});
