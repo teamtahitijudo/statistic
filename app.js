@@ -941,17 +941,24 @@ async function athleteBoot(){
     if(B.staff){try{sessionStorage.setItem("jstat-staff",code)}catch(e){}return staffPick(B,open)}
     if(B.teamAll){S={athletes:B.athletes,events:B.events||[],techs:B.techs||[],comps:B.comps||[],fights:B.fights||[],imports:[]};setTechs(S.techs);
       REF=B.ref||null;TEAM_PRE=null;SEL_TEAM=null;TEAMV=true;F={ath:"",cat:"",comp:""};try{sessionStorage.setItem("jstat-code",code)}catch(e){}
-      $("ghWho").innerHTML=`<b>Toute l'équipe</b> · données du ${esc(fdt(B.updated))} <button class="hb" id="ghSw">Changer d'athlète</button><button class="hb" id="ghOut">Se déconnecter</button>`;
-      $("ghOut").onclick=()=>{try{sessionStorage.removeItem("jstat-code");sessionStorage.removeItem("jstat-staff")}catch(e){}location.reload()};
-      $("ghSw").onclick=()=>{try{sessionStorage.removeItem("jstat-code")}catch(e){}location.reload()};
+      let G=null;try{G=JSON.parse(sessionStorage.getItem("jstat-grp")||"null")}catch(e){}
+      if(G&&G.names&&G.names.length){
+        // moyennes de toute l'équipe gardées comme référence, puis on ne garde que les athlètes du groupe
+        const pre={};for(const c of ["",...new Set(S.comps.map(x=>x.cat))]){F={ath:"",cat:c,comp:""};const t=teamIndicators();if(t)pre[c]=t}F={ath:"",cat:"",comp:""};TEAM_PRE=pre;
+        const keep=new Set(G.names),cids=new Set(S.comps.filter(c=>keep.has(c.athlete)).map(c=>c.id));
+        S.athletes=S.athletes.filter(a=>keep.has(a.name));S.comps=S.comps.filter(c=>cids.has(c.id));S.fights=S.fights.filter(f=>cids.has(f.compId));
+        const ev=new Set(S.comps.map(c=>c.evtId));S.events=S.events.filter(e=>ev.has(e.id))}
+      $("ghWho").innerHTML=`<b>${G&&G.names&&G.names.length?esc(G.label)+` (${S.athletes.length} athlète${S.athletes.length>1?"s":""})`:"Toute l'équipe"}</b> · données du ${esc(fdt(B.updated))} <button class="hb" id="ghSw">Changer d'athlète</button><button class="hb" id="ghOut">Se déconnecter</button>`;
+      $("ghOut").onclick=()=>{try{sessionStorage.removeItem("jstat-code");sessionStorage.removeItem("jstat-staff");sessionStorage.removeItem("jstat-grp")}catch(e){}location.reload()};
+      $("ghSw").onclick=()=>{try{sessionStorage.removeItem("jstat-code");sessionStorage.removeItem("jstat-grp")}catch(e){}location.reload()};
       show("stats");renderAll();return}
     S={athletes:[B.ath],events:B.events||[],techs:B.techs||[],comps:B.comps||[],fights:B.fights||[],imports:[]};setTechs(S.techs);
     REF=B.ref||null;TEAM_PRE=B.team||null;SEL_TEAM=B.selTeam||null;F={ath:B.ath.name,cat:"",comp:""};
     try{sessionStorage.setItem("jstat-code",code)}catch(e){}
     let staff=null;try{staff=sessionStorage.getItem("jstat-staff")}catch(e){}
     $("ghWho").innerHTML=`<b>${esc(B.ath.name)}</b> · données du ${esc(fdt(B.updated))} ${staff?`<button class="hb" id="ghSw">Changer d'athlète</button>`:""}<button class="hb" id="ghOut">Se déconnecter</button>`;
-    $("ghOut").onclick=()=>{try{sessionStorage.removeItem("jstat-code");sessionStorage.removeItem("jstat-staff")}catch(e){}location.reload()};
-    if(staff)$("ghSw").onclick=()=>{try{sessionStorage.removeItem("jstat-code")}catch(e){}location.reload()};
+    $("ghOut").onclick=()=>{try{sessionStorage.removeItem("jstat-code");sessionStorage.removeItem("jstat-staff");sessionStorage.removeItem("jstat-grp")}catch(e){}location.reload()};
+    if(staff)$("ghSw").onclick=()=>{try{sessionStorage.removeItem("jstat-code");sessionStorage.removeItem("jstat-grp")}catch(e){}location.reload()};
     show("stats");renderAll();
   };
   let saved=null,staff=null;try{saved=sessionStorage.getItem("jstat-code");staff=sessionStorage.getItem("jstat-staff")}catch(e){}
@@ -967,14 +974,23 @@ function staffPick(B,open){
     const wk=w=>{const m=String(w||"").replace(/\s/g,"").match(/^([+-])(\d+)/);if(!m)return[3,9999,""];const v=m[1]+m[2],num=+m[2]+(m[1]==="+"?1000:0);
       const F=["-40","-44","-48","-52","-57","-63","-70","-78","+70","+78"],M=["-46","-50","-55","-60","-66","-73","-81","-90","-100","+90","+100"];return[F.includes(v)&&!M.includes(v)?1:2,num,v]};
     const G=new Map();for(const a of B.athletes){const k=wk(a.weight),key=k[0]*100000+k[1],lab=k[0]===3?"Sans catégorie de poids":`${k[0]===1?"Féminines":"Masculins"} · ${k[2]} kg`;if(!G.has(key))G.set(key,{lab,L:[]});G.get(key).L.push(a)}
+    const GRPS=[];const grpSec=(t,L)=>L.length?`<fieldset class="stSet"><legend>${t}</legend>${L.map(([nm,names])=>{GRPS.push([nm,names]);return`<label><input type="checkbox" data-g="${GRPS.length-1}"> ${esc(nm)} <span class="note">(${names.length})</span></label>`}).join("")}</fieldset>`:"";
     const box=document.createElement("div");box.id="ghLogin";box.className="ghlogin";
     box.innerHTML=`<form class="card" autocomplete="off"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><h1>Accès entraîneur</h1><p class="sub">Choisis l'athlète dont tu veux voir les statistiques.</p>
       <label for="stSel">Athlète</label><select id="stSel"><option value="${esc(normCode(sessionStorage.getItem("jstat-staff")||"")+"EQUIPE")}">Toute l'équipe</option>${[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>`<optgroup label="${esc(g.lab)}">${g.L.sort((x,y)=>x.name.localeCompare(y.name,"fr")).map(a=>`<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("")}</optgroup>`).join("")}</select>
       <p class="ghErr" id="stErr" role="alert"></p><button class="primary" type="submit">Voir ses statistiques</button>
+      <div class="stGrp"><h2>Une partie de l'équipe</h2><p class="note">Coche un ou plusieurs groupes : les statistiques portent sur tous leurs athlètes réunis, comparés à la moyenne de toute l'équipe.</p>
+       ${grpSec("Groupes",(B.groups||[]).filter(g=>g.members.length).map(g=>[g.name,g.members]))}
+       ${grpSec("Clubs",[...new Set(B.athletes.map(a=>a.club).filter(Boolean))].sort((x,y)=>x.localeCompare(y,"fr")).map(c=>[c,B.athletes.filter(a=>a.club===c).map(a=>a.name)]))}
+       ${grpSec("Catégories de poids",[...G.entries()].sort((x,y)=>x[0]-y[0]).map(([,g])=>[g.lab,g.L.map(a=>a.name)]))}
+       <button type="button" class="primary" id="stGo">Voir ce groupe</button></div>
       <p class="note" style="margin-top:14px"><a href="#" id="stOut">Se déconnecter</a></p></form>`;
     document.querySelectorAll("#ghLogin").forEach(x=>x.remove());document.body.appendChild(box);document.body.classList.add("locked");
     $("stOut").onclick=e=>{e.preventDefault();try{sessionStorage.removeItem("jstat-staff");sessionStorage.removeItem("jstat-code")}catch(x){}location.reload()};
-    box.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();try{await open($("stSel").value);box.remove();document.body.classList.remove("locked")}catch(x){$("stErr").textContent=x&&x.message||"Erreur"}});
+    $("stGo").onclick=async()=>{const sel=[...box.querySelectorAll("input[data-g]:checked")].map(i=>GRPS[+i.dataset.g]);if(!sel.length){$("stErr").textContent="Coche au moins un groupe.";return}
+      const names=[...new Set(sel.flatMap(x=>x[1]))];try{sessionStorage.setItem("jstat-grp",JSON.stringify({label:sel.map(x=>x[0]).join(" + "),names}))}catch(x){}
+      try{await open(normCode(sessionStorage.getItem("jstat-staff")||"")+"EQUIPE");box.remove();document.body.classList.remove("locked")}catch(x){$("stErr").textContent=x&&x.message||"Erreur"}};
+    box.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();try{sessionStorage.removeItem("jstat-grp")}catch(x){}try{await open($("stSel").value);box.remove();document.body.classList.remove("locked")}catch(x){$("stErr").textContent=x&&x.message||"Erreur"}});
   });
 }
 
@@ -1193,14 +1209,17 @@ function renderH2H(){
 // ================== ESPACE ADMINISTRATEUR ==================
 const AD={key:null,salt:null,iter:GH_ITER_ADMIN,serverUpdated:"",dirty:false,pass:null,mustChange:false};
 const DRAFT_KEY="jstat-admin-draft",TOKEN_KEY="jstat-admin-token";
-function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports},ref:REF||null,mustChange:!!AD.mustChange,pubHash:AD.pubHash||{},staffCode:AD.staffCode||""}}
+function adminState(){return{v:1,updated:new Date().toISOString(),data:{athletes:S.athletes,events:S.events,techs:S.techs,comps:S.comps,fights:S.fights,imports:S.imports,groups:S.groups||null},ref:REF||null,mustChange:!!AD.mustChange,pubHash:AD.pubHash||{},staffCode:AD.staffCode||""}}
 async function adminSaveDraft(){if(!AD.key)return;AD.dirty=true;ghBadge();
   try{const st=adminState();st.basedOn=AD.serverUpdated;const box=await seal(AD.key,st);localStorage.setItem(DRAFT_KEY,JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...box}))}catch(e){toast("Brouillon non enregistré sur cet appareil")}}
 function ghBadge(){const b=$("ghPub");if(b){b.classList.toggle("primary",AD.dirty);b.textContent=AD.dirty?"Publier les modifications":"Publier"}}
-function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[]};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{};AD.staffCode=st.staffCode||""}
+function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[],groups:d.groups||null};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{};AD.staffCode=st.staffCode||""}
+const DEFAULT_GROUPS=[["CPP 2026-2027",["Lukas Chene","Kearii Chene","Rahiti Reia","Anapa Anania","Imihere Teriiatetoofa","Jade Popoff","Natimoana Guilloux","Raimana Villard","Tuaraki Noguera","Livie Rahmoun","Hanalei Perolini"]],["Anciens du CPP",["Haukea Vitielli","Ambre Popoff","Jefferson Yersin"]]];
+const normNm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’'`]/g,"").toUpperCase().replace(/[^A-Z]/g,"");
 function ensureCodes(){const names=athletes();let n=0;
   for(const name of names){let a=(S.athletes||[]).find(x=>x.name===name);if(!a){a={id:uid("a"),name};S.athletes.push(a)}if(!a.code){a.code=newCode();n++}}
   const used=new Set();for(const a of S.athletes){while(used.has(normCode(a.code)))a.code=newCode();used.add(normCode(a.code))}
+  if(!S.groups){S.groups=DEFAULT_GROUPS.map(([nm,L])=>({id:uid("g"),name:nm,members:L.map(x=>{const k=normNm(x);const a=S.athletes.find(y=>normNm(y.name)===k);return a?a.name:null}).filter(Boolean)}));n++}
   // code entraîneur : ouvre l'espace athlète avec accès à tous les athlètes
   if(!AD.staffCode){AD.staffCode=newCode();n++}while(used.has(normCode(AD.staffCode)))AD.staffCode=newCode();
   return n}
@@ -1250,7 +1269,7 @@ async function buildFiles(progress,all){
     const h=await sha256hex(JSON.stringify(B));hashes[file]=h;
     if(prev[file]!==h){B.updated=updated;files[file]=JSON.stringify(await seal(key,B));changed++}
     progress&&progress(++i,names.length)}
-  {const SB={v:1,staff:true,athletes:names.map(n=>{const a=S.athletes.find(x=>x.name===n);return{name:a.name,weight:a.weight||"",code:a.code}})};
+  {const SB={v:1,staff:true,athletes:names.map(n=>{const a=S.athletes.find(x=>x.name===n);return{name:a.name,weight:a.weight||"",club:a.club||"",code:a.code}}),groups:(S.groups||[]).map(g=>({name:g.name,members:g.members}))};
    const {key,file}=await codeKeys(AD.staffCode);live.add(file);const h=await sha256hex(JSON.stringify(SB));hashes[file]=h;if(prev[file]!==h){files[file]=JSON.stringify(await seal(key,SB));changed++}
    // « Toute l'équipe » : toutes les données (sans les numéros de licence ni les codes), lisibles seulement avec le code entraîneur
    const TB={v:1,teamAll:true,athletes:S.athletes.map(a=>({name:a.name,weight:a.weight||"",lat:a.lat||"",sex:a.sex||""})),events:(S.events||[]).map(({batch,...e})=>e),techs:S.techs||[],
@@ -1300,7 +1319,12 @@ function openCodes(){renderCodes();openPanel("codesPanel")}
 function renderCodes(){
   /* code nouveau (ex. code entraîneur) : gardé tout de suite, même avant publication */ if(ensureCodes())adminSaveDraft();const all=athletes().map(n=>S.athletes.find(a=>a.name===n));
   const nb=n=>S.fights.filter(f=>{const c=S.comps.find(x=>x.id===f.compId);return c&&c.athlete===n}).length;
-  $("codesList").innerHTML=(AD.dirty?`<p class="banner" style="background:var(--redS)"><b>Modifications non publiées.</b> Un code nouveau ou changé ne fonctionne qu'après un clic sur « Publier ».</p>`:"")+`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody><tr class="staffRow"><td><b>Code entraîneur</b><br><span class="note">ouvre l'espace athlète avec accès à tous les athlètes</span></td><td><span class="note">—</span></td><td><code class="code">${esc(AD.staffCode)}</code></td><td class="n">tous</td><td><button class="hb" data-scopy="1">Copier</button> <button class="hb" data-snew="1">Nouveau code</button></td></tr>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.ref?`<code>${esc(a.ref)}</code>`:'<span class="note">—</span>'}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
+  $("codesList").innerHTML=(AD.dirty?`<p class="banner" style="background:var(--redS)"><b>Modifications non publiées.</b> Un code nouveau ou changé ne fonctionne qu'après un clic sur « Publier ».</p>`:"")+`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Club</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody><tr class="staffRow"><td><b>Code entraîneur</b><br><span class="note">ouvre l'espace athlète avec accès à tous les athlètes</span></td><td><span class="note">—</span></td><td></td><td><code class="code">${esc(AD.staffCode)}</code></td><td class="n">tous</td><td><button class="hb" data-scopy="1">Copier</button> <button class="hb" data-snew="1">Nouveau code</button></td></tr>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.ref?`<code>${esc(a.ref)}</code>`:'<span class="note">—</span>'}</td><td><input class="clubIn" data-club="${esc(a.id)}" value="${esc(a.club||"")}" placeholder="Club" list="clubList" style="min-width:120px"></td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table><datalist id="clubList">${[...new Set(S.athletes.map(a=>a.club).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+  <h3 style="margin-top:18px">Groupes d'athlètes</h3><p class="note">Ils apparaissent dans l'accès entraîneur de l'espace athlète (avec les clubs et les catégories de poids). Pris en compte après « Publier ».</p>
+  <div id="grpList">${(S.groups||[]).map(g=>`<details class="grpBox" data-gid="${esc(g.id)}"><summary><b>${esc(g.name)}</b> · ${g.members.length} athlète${g.members.length>1?"s":""}</summary>
+    <div style="display:flex;gap:8px;margin:8px 0"><input class="grpName" value="${esc(g.name)}" aria-label="Nom du groupe"><button data-gdel="${esc(g.id)}">Supprimer</button></div>
+    <div class="grpMem">${all.map(a=>`<label><input type="checkbox" data-gmem="${esc(a.name)}" ${g.members.includes(a.name)?"checked":""}> ${esc(a.name)}</label>`).join("")}</div></details>`).join("")}</div>
+  <button id="grpAdd" style="margin-top:8px">Ajouter un groupe</button>`;
   getToken().then(t=>{$("tkState").textContent=t?"Jeton enregistré sur cet appareil (chiffré).":"Aucun jeton sur cet appareil."});
 }
 async function copyTxt(t){try{await navigator.clipboard.writeText(t);toast("Copié")}catch(e){prompt("Copie ce texte :",t)}}
@@ -1317,7 +1341,15 @@ function codesUI(){
   $("wordFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;toast("Lecture du document Word…");
     try{const r=await wordImportDocx(f);PREP={batch:uid("w"),label:"Word · "+f.name.replace(/\.docx$/i,""),summary:r.summary,docs:r.docs,review:r.review,placeLog:r.placeLog};renderPrep();$("prepCard").scrollIntoView({behavior:"smooth"})}
     catch(x){toast("Lecture impossible : "+(x.message||x))}};
+  $("codesList").addEventListener("change",async e=>{const t=e.target;
+    if(t.dataset.club){const a=S.athletes.find(x=>x.id===t.dataset.club);if(a){a.club=t.value.trim();await adminSaveDraft()}return}
+    const box=t.closest(".grpBox");if(!box)return;const g=(S.groups||[]).find(x=>x.id===box.dataset.gid);if(!g)return;
+    if(t.classList.contains("grpName")){g.name=t.value.trim()||g.name;box.querySelector("summary b").textContent=g.name}
+    if(t.dataset.gmem){g.members=[...box.querySelectorAll("input[data-gmem]:checked")].map(i=>i.dataset.gmem)}
+    box.querySelector("summary").lastChild.textContent=` · ${g.members.length} athlète${g.members.length>1?"s":""}`;await adminSaveDraft()});
   $("codesList").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
+    if(b.id==="grpAdd"){S.groups=S.groups||[];S.groups.push({id:uid("g"),name:"Nouveau groupe",members:[]});await adminSaveDraft();renderCodes();const L=document.querySelectorAll(".grpBox");L[L.length-1].open=true;return}
+    if(b.dataset.gdel){if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}S.groups=(S.groups||[]).filter(g=>g.id!==b.dataset.gdel);await adminSaveDraft();renderCodes();return}
     if(b.dataset.scopy)return copyTxt("Code entraîneur (espace athlète) : "+AD.staffCode);
     if(b.dataset.snew){if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Confirmer ?";return}AD.staffCode=newCode();ensureCodes();await adminSaveDraft();renderCodes();toast("Nouveau code entraîneur : l'ancien ne marchera plus après publication");return}
     const a=S.athletes.find(x=>x.id===(b.dataset.ccopy||b.dataset.cnew));if(!a)return;

@@ -248,3 +248,5 @@ body.ro .kpis{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
 .sysPair{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}@media(max-width:820px){.sysPair{grid-template-columns:1fr}}
 .axeG{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .staffRow td{background:#fff7dc}
+.grpBox{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0}.grpBox summary{cursor:pointer}.grpMem{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 12px;font-size:14px}.grpMem label{display:flex;gap:6px;align-items:center;color:var(--ink)}
+.stGrp{margin-top:18px;border-top:2px solid var(--line);padding-top:12px;text-align:left}.stGrp h2{font-size:20px;margin:0 0 4px}.stSet{border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:8px 0;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}.stSet legend{font-weight:700;font-size:13px;padding:0 4px}.stSet label{display:flex;gap:6px;align-items:center;font-size:13.5px;color:var(--ink);margin:0}.stSet input{width:auto}
