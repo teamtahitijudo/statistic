@@ -1287,7 +1287,7 @@ function selData(){
   return{fam,ath,roster:(S.athletes||[]).map(a=>a.name)}}
 function openCodes(){renderCodes();openPanel("codesPanel")}
 function renderCodes(){
-  ensureCodes();const all=athletes().map(n=>S.athletes.find(a=>a.name===n));
+  if(ensureCodes())adminSaveDraft(); // code nouveau (ex. code entraîneur) : gardé tout de suite, même avant publicationconst all=athletes().map(n=>S.athletes.find(a=>a.name===n));
   const nb=n=>S.fights.filter(f=>{const c=S.comps.find(x=>x.id===f.compId);return c&&c.athlete===n}).length;
   $("codesList").innerHTML=(AD.dirty?`<p class="banner" style="background:var(--redS)"><b>Modifications non publiées.</b> Un code nouveau ou changé ne fonctionne qu'après un clic sur « Publier ».</p>`:"")+`<table><thead><tr><th>Athlète</th><th>N° licence</th><th>Code</th><th class="n">Combats</th><th></th></tr></thead><tbody><tr class="staffRow"><td><b>Code entraîneur</b><br><span class="note">ouvre l'espace athlète avec accès à tous les athlètes</span></td><td><span class="note">—</span></td><td><code class="code">${esc(AD.staffCode)}</code></td><td class="n">tous</td><td><button class="hb" data-scopy="1">Copier</button> <button class="hb" data-snew="1">Nouveau code</button></td></tr>${all.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.ref?`<code>${esc(a.ref)}</code>`:'<span class="note">—</span>'}</td><td><code class="code">${esc(a.code)}</code></td><td class="n">${nb(a.name)}</td><td style="white-space:nowrap;text-align:right"><button data-ccopy="${esc(a.id)}">Copier</button> <button data-cnew="${esc(a.id)}">Nouveau code</button></td></tr>`).join("")}</tbody></table>`;
   getToken().then(t=>{$("tkState").textContent=t?"Jeton enregistré sur cet appareil (chiffré).":"Aucun jeton sur cet appareil."});
