@@ -1237,7 +1237,8 @@ async function adminSaveDraft(){if(!AD.key)return;AD.dirty=true;ghBadge();
   try{const st=adminState();st.basedOn=AD.serverUpdated;const box=await seal(AD.key,st);localStorage.setItem(DRAFT_KEY,JSON.stringify({salt:b64(AD.salt),iter:AD.iter,...box}))}catch(e){toast("Brouillon non enregistré sur cet appareil")}}
 function ghBadge(){const b=$("ghPub");if(b){b.classList.toggle("primary",AD.dirty);b.textContent=AD.dirty?"Publier les modifications":"Publier"}}
 function loadState(st){const d=st.data||{};S={athletes:d.athletes||[],events:d.events||[],techs:d.techs||[],comps:d.comps||[],fights:d.fights||[],imports:d.imports||[],groups:d.groups||null};setTechs(S.techs);REF=st.ref||null;AD.pubHash=st.pubHash||{};AD.staffCode=st.staffCode||"";AD.clubCodes=st.clubCodes||{};AD.teamSecret=st.teamSecret||""}
-const DEFAULT_GROUPS=[["Titulaires JP 2027",[]],["Remplaçants JP 2027",[]],["CPP 2026-2027",["Lukas Chene","Kearii Chene","Rahiti Reia","Anapa Anania","Imihere Teriiatetoofa","Jade Popoff","Natimoana Guilloux","Raimana Villard","Tuaraki Noguera","Livie Rahmoun","Hanalei Perolini"]],["Anciens du CPP",["Haukea Vitielli","Ambre Popoff","Jefferson Yersin"]]];
+const JP27_TIT=["Lukas CHENE","Kerian VASAPOLLI","Toanui LUCAS","Evan JOLIF","Cyril GAUDEMER","Ra'imaru HOLOZET","Ambre POPOFF","Poeiti GOLHEN","Jade POPOFF","Teraimatuatini BOPP","Haukea VITIELLI","Carla NZOSSI ELECKA","Teipoteani TEVENINO","Rauhiti VERNAUDON"];
+const DEFAULT_GROUPS=[["Titulaires JP 2027",JP27_TIT],["Remplaçants JP 2027",[]],["CPP 2026-2027",["Lukas Chene","Kearii Chene","Rahiti Reia","Anapa Anania","Imihere Teriiatetoofa","Jade Popoff","Natimoana Guilloux","Raimana Villard","Tuaraki Noguera","Livie Rahmoun","Hanalei Perolini"]],["Anciens du CPP",["Haukea Vitielli","Ambre Popoff","Jefferson Yersin"]]];
 const normNm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’'`]/g,"").toUpperCase().replace(/[^A-Z]/g,"");
 // clubs donnés par l'entraîneur (déc. 2026) : appliqués une seule fois, aux athlètes dont le club n'a jamais été renseigné
 const DEFAULT_CLUBS={"TEFANA JJ":["Carla Nzossi Elecka","Poeiti Golhen","Teraimatuatini Bopp","Corentin LeGoff","Tamatoa Luciani","Tamatoa Lemaire","Toanui Lucas","Manatoa Luciani","Gaston Lafon","Jérémy Picard","Ra'iroa Holozet","Ra'imaru Holozet","Tamaterai Herve","Hivatea Bac"],
@@ -1249,6 +1250,7 @@ function ensureCodes(){const names=athletes();let n=0;
   const used=new Set();for(const a of S.athletes){while(used.has(normCode(a.code)))a.code=newCode();used.add(normCode(a.code))}
   for(const [club,L] of Object.entries(DEFAULT_CLUBS))for(const x of L){const a=S.athletes.find(y=>normNm(y.name)===normNm(x));if(a&&a.club===undefined){a.club=club;n++}}
   if(S.groups&&!S.groups.some(g=>/JP 2027/.test(g.name))){S.groups.push({id:uid("g"),name:"Titulaires JP 2027",members:[]},{id:uid("g"),name:"Remplaçants JP 2027",members:[]});n++}
+  {const g=(S.groups||[]).find(x=>x.name==="Titulaires JP 2027");if(g&&!g.members.length&&!g.seeded){g.members=JP27_TIT.map(x=>{const a=S.athletes.find(y=>normNm(y.name)===normNm(x));return a?a.name:null}).filter(Boolean);g.seeded=true;n++}}
   if(!S.groups){S.groups=DEFAULT_GROUPS.map(([nm,L])=>({id:uid("g"),name:nm,members:L.map(x=>{const k=normNm(x);const a=S.athletes.find(y=>normNm(y.name)===k);return a?a.name:null}).filter(Boolean)}));n++}
   // code entraîneur : ouvre l'espace athlète avec accès à tous les athlètes
   if(!AD.staffCode){AD.staffCode=newCode();n++}while(used.has(normCode(AD.staffCode)))AD.staffCode=newCode();used.add(normCode(AD.staffCode));
