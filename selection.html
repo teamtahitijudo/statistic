@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Outil de sélection · Stats combat judo</title>
+<title>Fenua Judo Stats · Outil de sélection</title>
 <meta name="robots" content="noindex"><link rel="icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -96,7 +96,7 @@ body.pdfMode .sx-bar.team .sx-fl,body.pdfMode .sx-hatch{background:linear-gradie
  .sx-grid2{grid-template-columns:1fr 1fr}
 }
 </style></head><body>
-<header><div class="wrap top"><div class="brand"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><div><small>Fédération Polynésienne de Judo</small><h1>Outil de sélection</h1></div></div><button class="hb" id="back">← Retour à l'espace entraîneur</button></div></header>
+<header><div class="wrap top"><div class="brand"><img class="logo" src="logo.png" alt="Fédération Polynésienne de Judo"><div><small>Fenua Judo Stats · Fédération Polynésienne de Judo</small><h1>Outil de sélection</h1></div></div><button class="hb" id="back">← Retour à l'espace entraîneur</button></div></header>
 <main>
 <p class="note" id="src">Chargement des données de l'espace entraîneur…</p>
 <div class="tabs" role="tablist"><button role="tab" class="on" data-tab="full">Analyse synthétique</button><button role="tab" data-tab="custom">Analyse sur mesure</button><button type="button" id="pdfBtn" class="pdfBtn">Exporter le rapport (PDF)</button></div>
@@ -115,7 +115,7 @@ body.pdfMode .sx-bar.team .sx-fl,body.pdfMode .sx-hatch{background:linear-gradie
 </div>
 <div id="out"></div>
 </main>
-<script src="sel-core.js?v=202612210602"></script>
+<script src="sel-core.js?v=202612240339"></script>
 <script>
 const {TEAM,TEAM2,COL,TEAMC,TEAM2C}=SELC,isTeam=nm=>nm===TEAM||nm===TEAM2;
 const $=id=>document.getElementById(id),esc=SELC.esc;
